@@ -1773,6 +1773,29 @@ div.wrap div.mmi-header p,
   outline: none !important;
 }
 
+/* Select2 multi-selects (WooCommerce's selectWoo): the field rule above also caught the search
+   input inside the box and drew a second, tiny box around it. The whole box takes the focus
+   colour instead. A long chosen item ends in "…" rather than widening the box past its column, and
+   leaves room beside it for the search field, so the box keeps one row. */
+.mmi-page .select2-search--inline .select2-search__field:focus {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.mmi-page .select2-container.select2-container--focus .select2-selection--multiple,
+.mmi-page .select2-container.select2-container--open .select2-selection--multiple {
+  border-color: var(--mmi-primary);
+  box-shadow: 0 0 0 1px var(--mmi-primary);
+}
+
+.mmi-page .select2-selection--multiple .select2-selection__choice {
+  max-width: calc(100% - 3em);
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ===================================
    FLASH NOTICES (TOAST)
    =================================== */
