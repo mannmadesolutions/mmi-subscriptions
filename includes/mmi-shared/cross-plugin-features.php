@@ -95,6 +95,14 @@ return array(
 		'kind'      => 'background',
 		'status'    => 'live',
 	),
+	'reverb.sales_events'   => array(
+		'provider'  => 'mmi-data-pipeline',
+		'consumers' => array( 'mmi-reverb-integration' ),
+		'title'     => 'Campaigns in Reverb sales',
+		'pitch'     => 'Puts a campaign\'s live listings into a Reverb sale, priced so the sale lands on your store price.',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
 	'reverb.cc_match'       => array(
 		'provider'  => 'mmi-reverb-integration',
 		'consumers' => array( 'mmi-accounting' ),
