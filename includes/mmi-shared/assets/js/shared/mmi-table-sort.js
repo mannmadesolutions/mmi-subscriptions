@@ -11,9 +11,20 @@
  *     its plugin's code and left alone — that code sorts the columns it knows,
  *     usually server-side.
  *   - data-mmi-sort="server": a page-linked (?paged=) table. Headings with a
- *     data-sort-key reload the page with ?orderby=<key>&order=asc|desc, which
- *     that table's PHP applies to its query — so the sort covers every record,
- *     not just the page on screen.
+ *     data-sort-key ask for ?orderby=<key>&order=asc|desc, which that table's
+ *     PHP applies to its query — so the sort covers every record, not just
+ *     the page on screen. Inside an element marked data-mmi-sort-region (the
+ *     table with its pager), the new order and the pager's pages are fetched
+ *     and swapped into that element in place (load()); without one, the page
+ *     reloads. Mark a region only when the table's own script binds its rows
+ *     by delegation, since swapped rows carry no handlers bound to them (this
+ *     file's headings and the shared column resizer are set up again). Two
+ *     events on document let a plugin take part:
+ *       mmi:table-sort (cancelable, detail {table, key, order, url}) before a
+ *         server sort: a table with its own in-place loader cancels it and
+ *         loads that order itself;
+ *       mmi:sort-region-loaded (detail {region}) after a swap: redraw what a
+ *         script drew into the region once (a JS pager), refresh counts.
  *   - data-mmi-sort="page": rows come one page at a time from somewhere that
  *     can't sort (e.g. a live third-party API). Sorted here, in the browser,
  *     with each heading's tooltip saying it sorts this page only.
@@ -45,6 +56,11 @@
         DESC:     'sorted-desc',
         AUTO:     'mmi-sort-auto',
     };
+
+    const REGION = '[data-mmi-sort-region]';
+    const EVENTS = { SORT: 'mmi:table-sort', LOADED: 'mmi:sort-region-loaded' };
+    // A pager link inside a region loads in place, like a sort.
+    const REGION_PAGER = '.tablenav-pages a, a.page-numbers, .mmi-pagination a';
 
     // A heading its own plugin already sorts.
     const OWNED_HEADING = '[data-col], [data-sort], [data-orderby], .sortable, .sorted, .sorted-asc, .sorted-desc, .mmi-wb-sortable, .mmi-wb-job-sortable';
@@ -242,7 +258,20 @@
             params.set('orderby', key);
             params.set('order', dir);
             params.delete('paged');
-            window.location.search = params.toString();
+            const url    = `${window.location.pathname}?${params.toString()}`;
+            const claim  = new CustomEvent(EVENTS.SORT, { cancelable: true, detail: { table: table, key: key, order: dir, url: url } });
+            if (!document.dispatchEvent(claim)) return;
+            const region = table.closest(REGION);
+            if (!region) {
+                window.location.assign(url);
+                return;
+            }
+            const refocus = th === document.activeElement;
+            load(url, region).then(function (fresh) {
+                // The heading pressed was replaced: keep the keyboard where it was.
+                const again = refocus && fresh && fresh.querySelector(`th[${ATTR.KEY}="${window.CSS.escape(key)}"]`);
+                if (again) again.focus();
+            });
             return;
         }
 
@@ -253,6 +282,82 @@
         state.set(table, { index, dir });
         setIndicator(table, th, dir);
         sortClient(table, index, dir);
+    }
+
+    /* ── In-place loading of a server-sorted region ──────────────────────── */
+
+    const requests = new WeakMap(); // region → AbortController of its load in flight
+    const CF_EMAIL = { cell: '[data-cfemail]', link: 'a[href*="/cdn-cgi/l/email-protection#"]', hrefMark: '/cdn-cgi/l/email-protection#' };
+
+    /** One address Cloudflare's Email Obfuscation encoded: hex bytes XORed with the first one. */
+    function cfDecode(hex) {
+        const key = parseInt(hex.substr(0, 2), 16);
+        let out = '';
+        for (let i = 2; i < hex.length; i += 2) {
+            out += String.fromCharCode(parseInt(hex.substr(i, 2), 16) ^ key);
+        }
+        try {
+            return decodeURIComponent(escape(out)); // its bytes are UTF-8
+        } catch (e) {
+            return out;
+        }
+    }
+
+    /**
+     * Put back the email addresses Cloudflare hid in fetched HTML. On a page load
+     * its own script decodes them; nothing does for HTML swapped in later, so a
+     * customer's address would read "[email protected]".
+     */
+    function revealEmails(root) {
+        root.querySelectorAll(CF_EMAIL.cell).forEach(function (el) {
+            el.replaceWith(document.createTextNode(cfDecode(el.getAttribute('data-cfemail'))));
+        });
+        root.querySelectorAll(CF_EMAIL.link).forEach(function (a) {
+            a.setAttribute('href', `mailto:${cfDecode(a.getAttribute('href').split(CF_EMAIL.hrefMark)[1])}`);
+        });
+    }
+
+    /**
+     * Fetch url and swap the matching region of the page it returns into this
+     * one, so a sort, a pager link or a filter changes the rows without a page
+     * load. The address bar follows (before the swap: the new table reads its
+     * sort from the URL), so a reload or a shared link shows the same rows.
+     * A newer load of the same region cancels this one. Any failure loads url
+     * the ordinary way.
+     *
+     * @param {string}  url    Same-origin URL of this screen with the new query.
+     * @param {Element} region An element marked data-mmi-sort-region.
+     * @return {Promise<Element|null>} The swapped-in region, or null when cancelled or reloading.
+     */
+    function load(url, region) {
+        const index = Array.from(document.querySelectorAll(REGION)).indexOf(region);
+        const prior = requests.get(region);
+        if (prior) prior.abort();
+        const ctrl = new AbortController();
+        requests.set(region, ctrl);
+        region.setAttribute('aria-busy', 'true');
+
+        return fetch(url, { credentials: 'same-origin', signal: ctrl.signal })
+            .then(function (response) {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.text();
+            })
+            .then(function (html) {
+                const fresh = new DOMParser().parseFromString(html, 'text/html').querySelectorAll(REGION)[index];
+                if (!fresh || !region.isConnected) throw new Error('no matching region');
+                revealEmails(fresh);
+                window.history.replaceState(window.history.state, '', url);
+                region.replaceWith(fresh);
+                scan(); // headings sortable (and focusable) now, not a frame later
+                if (window.MMI_ColumnResizer) window.MMI_ColumnResizer.init(); // skips tables it already has
+                document.dispatchEvent(new CustomEvent(EVENTS.LOADED, { detail: { region: fresh } }));
+                return fresh;
+            })
+            .catch(function (err) {
+                if (err.name === 'AbortError') return null;
+                window.location.assign(url);
+                return null;
+            });
     }
 
     /* ── Events ──────────────────────────────────────────────────────────── */
@@ -266,6 +371,17 @@
     document.addEventListener('click', function (e) {
         const th = autoHeading(e.target);
         if (th) onActivate(th);
+    });
+
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link   = e.target instanceof Element ? e.target.closest(REGION_PAGER) : null;
+        const region = link && link.closest(REGION);
+        if (!region || !link.href) return;
+        const url = new URL(link.href, window.location.href);
+        if (url.origin !== window.location.origin || url.pathname !== window.location.pathname) return;
+        e.preventDefault();
+        load(url.pathname + url.search, region);
     });
 
     document.addEventListener('keydown', function (e) {
@@ -320,5 +436,5 @@
         start();
     }
 
-    window.MMITableSort = { refresh: schedule };
+    window.MMITableSort = { refresh: schedule, load: load };
 }());

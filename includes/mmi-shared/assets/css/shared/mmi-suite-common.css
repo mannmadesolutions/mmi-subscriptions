@@ -2919,6 +2919,16 @@ div.wrap div.mmi-header p,
 
 /* ── Sortable column headers ─────────────────────────────────────── */
 
+/* A server-sorted table's region while its next sort or page loads in place (mmi-table-sort.js load()). */
+[data-mmi-sort-region] {
+    transition: opacity var(--mmi-transition-base);
+}
+
+[data-mmi-sort-region][aria-busy="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
 .mmi-page th.sortable {
     cursor: pointer;
     user-select: none;

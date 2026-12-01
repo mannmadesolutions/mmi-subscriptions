@@ -194,7 +194,7 @@ class MMI_Subscriptions_Admin {
 				<input type="hidden" name="page" value="mmi-subscriptions">
 				<input type="hidden" name="status" value="<?php echo esc_attr( $status_filter ); ?>">
 
-				<table class="wp-list-table widefat fixed striped mmi-uniform-table mmi-uniform-table--hoverable" data-mmi-sort="server">
+				<table class="wp-list-table widefat fixed striped mmi-uniform-table mmi-uniform-table--hoverable" data-mmi-sort="server" data-mmi-sort-region>
 					<thead>
 						<tr>
 							<th class="check-column"><input type="checkbox" id="cb-select-all"></th>

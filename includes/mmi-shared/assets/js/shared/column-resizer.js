@@ -71,6 +71,8 @@
             // Per-table event namespace prevents document-level handlers from accumulating
             // across multiple tables and ensures cleanup only affects this table's handlers.
             const namespace = '.mmi-resizer-' + tableId;
+            // A table swapped in place (mmi-table-sort load()) is set up again under the same id: drop the old one's.
+            $(document).off(namespace);
             
             // Mark as initialized
             $table.data('resizer-init', true);
