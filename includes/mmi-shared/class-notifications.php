@@ -611,13 +611,53 @@ class MMI_Notifications {
 		}
 	}
 
+	/**
+	 * Whether $url opens the screen being drawn: the channel's dashboard, or the current request (extra
+	 * query args on the request, such as a notice flag, don't count). A #fragment is a jump, so never "this screen".
+	 */
+	public static function is_this_screen( string $url, string $channel ): bool {
+		$target = self::screen_parts( $url );
+		if ( $target === null ) {
+			return false;
+		}
+		$home = self::screen_parts( self::channels()[ $channel ]['url'] ?? '' );
+		if ( $home !== null && $home === $target ) {
+			return true;
+		}
+		$request = self::screen_parts( add_query_arg( array() ) );
+		return $request !== null
+			&& $request['path'] === $target['path']
+			&& array_intersect_assoc( $target['args'], $request['args'] ) === $target['args'];
+	}
+
+	/** @return array{path: string, args: array<string, mixed>}|null */
+	private static function screen_parts( string $url ): ?array {
+		if ( $url === '' || strpos( $url, '#' ) !== false ) {
+			return null;
+		}
+		$parts = wp_parse_url( $url );
+		$host  = wp_parse_url( admin_url(), PHP_URL_HOST );
+		if ( ! is_array( $parts ) || ( isset( $parts['host'] ) && $parts['host'] !== $host ) ) {
+			return null;
+		}
+		$args = array();
+		wp_parse_str( (string) ( $parts['query'] ?? '' ), $args );
+		ksort( $args );
+		return array(
+			'path' => untrailingslashit( (string) ( $parts['path'] ?? '' ) ),
+			'args' => $args,
+		);
+	}
+
 	private static function render_problem( array $row, string $channel ): void {
 		$severity = $row['severity'] === 'critical' ? 'critical' : 'warning';
 		$pill     = $severity === 'critical' ? __( 'Critical', 'mmi-shared' ) : __( 'Warning', 'mmi-shared' );
 		$source   = isset( $row['source'] ) ? '<span class="mmi-notify-source">' . esc_html( self::source_label( $row['source'] ) ) . '</span>' : '';
 		$is_new   = isset( $row['emailed_at'] ) && $row['emailed_at'] === null;
 		$actions  = '';
-		if ( ! empty( $row['url'] ) ) {
+		// A notice whose link is this dashboard (server scripts point there because the email needs a link) gets no
+		// "Open": it would only reload the page the reader is on.
+		if ( ! empty( $row['url'] ) && ! self::is_this_screen( (string) $row['url'], $channel ) ) {
 			$actions .= sprintf( '<a class="mmi-dashboard-alert-link" href="%s">%s &rarr;</a>', esc_url( $row['url'] ), esc_html__( 'Open', 'mmi-shared' ) );
 		}
 		if ( isset( $row['id'] ) ) {
