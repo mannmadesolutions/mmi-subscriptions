@@ -171,17 +171,17 @@ class MMI_UI_Styles {
 	 * preview markup already hard-code: header, cards-footers, tables-rows,
 	 * buttons, logs, stat-tiles, pagination, modals, badges,
 	 * collapsible-sections, toggles, toolbar, widget-grid, animations,
-	 * tooltips. "Brand colours" (brand-colours) has no marker class: it is
-	 * the colour layer under all of them.
+	 * tooltips. "Brand colors" (brand-colors) has no marker class: it is
+	 * the color layer under all of them.
 	 */
 	public static function field_schema(): array {
 		return array(
-			// The suite's own colours (shared lib 1.51.0, 2026-11-18). Besides every
-			// var(--mmi-primary) consumer, mmi-suite-common.css → "Admin colour scheme →
-			// suite colours" points WordPress's own controls on MMI screens (links,
+			// The suite's own colors (shared lib 1.51.0, 2026-11-18). Besides every
+			// var(--mmi-primary) consumer, mmi-suite-common.css → "Admin color scheme →
+			// suite colors" points WordPress's own controls on MMI screens (links,
 			// secondary buttons, checkboxes, focus rings) at these instead of the
-			// signed-in person's admin colour scheme.
-			'Brand colours' => array(
+			// signed-in person's admin color scheme.
+			'Brand colors' => array(
 				'brand_primary'       => array( 'type' => 'color', 'label' => 'Primary',      'css_var' => '--mmi-primary',         'default' => '#45852C', 'note' => 'Primary buttons, checked boxes, focus rings, active pills and tabs.' ),
 				'brand_primary_hover' => array( 'type' => 'color', 'label' => 'Primary hover', 'css_var' => '--mmi-primary-hover',   'default' => '#3a6f24' ),
 				'brand_primary_dark'  => array( 'type' => 'color', 'label' => 'Primary dark',  'css_var' => '--mmi-primary-dark-20', 'default' => '#2d5a1e', 'note' => 'Text on a pale green wash (a hovered secondary button).' ),
@@ -220,12 +220,12 @@ class MMI_UI_Styles {
 				'table_button_height'  => array( 'type' => 'spacing', 'label' => 'Row Button Height',  'css_var' => '--mmi-table-button-height',  'default' => '28px', 'note' => 'Buttons inside table rows; WordPress core buttons are 40px.' ),
 				'table_button_padding' => array( 'type' => 'spacing', 'label' => 'Row Button Padding', 'css_var' => '--mmi-table-button-padding', 'default' => '4px 10px' ),
 			),
-			// Text, shape, colour and hover for every button on an MMI screen
+			// Text, shape, color and hover for every button on an MMI screen
 			// (shared lib 1.57.0, owner 2026-12-03: "needs much more control
 			// parameters"). Defaults are WordPress 7's own button values and the
-			// suite's current colours, so a Ship with nothing changed is a no-op.
-			// A colour marked 'optional' may be left empty: the CSS then follows
-			// the Brand colour named in 'follows', as buttons do today. A
+			// suite's current colors, so a Ship with nothing changed is a no-op.
+			// A color marked 'optional' may be left empty: the CSS then follows
+			// the Brand color named in 'follows', as buttons do today. A
 			// container set to the Action or Profile look under Button Styles
 			// keeps that look; these drive every other button.
 			'Buttons'       => array(
@@ -472,7 +472,7 @@ class MMI_UI_Styles {
 			$value = $raw[ $key ];
 			switch ( $meta['type'] ) {
 				case 'color':
-					// An optional colour left empty follows its Brand colour (see 'follows').
+					// An optional color left empty follows its Brand color (see 'follows').
 					$value = is_string( $value ) && ( preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) || ( '' === $value && ! empty( $meta['optional'] ) ) ) ? $value : $meta['default'];
 					break;
 				case 'select':

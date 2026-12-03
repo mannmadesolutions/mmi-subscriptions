@@ -24,7 +24,7 @@
      Manager ships another primary. */
   --mmi-primary-rgb: 69, 133, 44;
 
-  /* Links on MMI screens (Style Manager → Brand colours). #3a6f24 on white is
+  /* Links on MMI screens (Style Manager → Brand colors). #3a6f24 on white is
      6.0:1; the primary itself (#45852C) is 4.6:1, too close to the AA line
      for 13px text. */
   --mmi-link: #3a6f24;
@@ -301,13 +301,13 @@ body.mmi-page .wrap {
 }
 
 /* ===================================
-   ADMIN COLOUR SCHEME → SUITE COLOURS (shared lib 1.51.0, 2026-11-18)
-   WordPress 7 paints its own controls from the signed-in person's admin colour
+   ADMIN COLOR SCHEME → SUITE COLORS (shared lib 1.51.0, 2026-11-18)
+   WordPress 7 paints its own controls from the signed-in person's admin color
    scheme: `.button`, `.button-link`, checked checkboxes/radios and focus rings
    read --wp-admin-theme-color (Modern #3858e9, Default #2271b1, Ocean teal…),
    and links carry a literal per scheme. Until this block, only .button-primary
    and input focus were rebranded, so every other WordPress control on an MMI
-   screen showed that person's scheme colour (owner, 2026-11-18: "the WP blue").
+   screen showed that person's scheme color (owner, 2026-11-18: "the WP blue").
 
    Scope: the page content of MMI screens (`body.mmi-page #wpbody-content`), so
    the admin menu and admin bar keep the person's own scheme, plus `.mmi-scope`
