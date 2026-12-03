@@ -220,9 +220,34 @@ class MMI_UI_Styles {
 				'table_button_height'  => array( 'type' => 'spacing', 'label' => 'Row Button Height',  'css_var' => '--mmi-table-button-height',  'default' => '28px', 'note' => 'Buttons inside table rows; WordPress core buttons are 40px.' ),
 				'table_button_padding' => array( 'type' => 'spacing', 'label' => 'Row Button Padding', 'css_var' => '--mmi-table-button-padding', 'default' => '4px 10px' ),
 			),
+			// Text, shape, colour and hover for every button on an MMI screen
+			// (shared lib 1.57.0, owner 2026-12-03: "needs much more control
+			// parameters"). Defaults are WordPress 7's own button values and the
+			// suite's current colours, so a Ship with nothing changed is a no-op.
+			// A colour marked 'optional' may be left empty: the CSS then follows
+			// the Brand colour named in 'follows', as buttons do today. A
+			// container set to the Action or Profile look under Button Styles
+			// keeps that look; these drive every other button.
 			'Buttons'       => array(
-				'button_padding' => array( 'type' => 'spacing', 'label' => 'Padding', 'css_var' => '--mmi-button-padding', 'default' => '6px 14px' ),
-				'button_margin'  => array( 'type' => 'spacing', 'label' => 'Margin',  'css_var' => '--mmi-button-margin',  'default' => '0' ),
+				'button_font_size'      => array( 'type' => 'spacing', 'label' => 'Text size',      'css_var' => '--mmi-button-font-size',      'default' => '13px' ),
+				'button_font_weight'    => array( 'type' => 'select',  'label' => 'Text weight',    'css_var' => '--mmi-button-font-weight',    'default' => '500', 'options' => array( '400' => 'Regular', '500' => 'Medium', '600' => 'Semibold', '700' => 'Bold' ) ),
+				'button_text_transform' => array( 'type' => 'select',  'label' => 'Letter case',    'css_var' => '--mmi-button-text-transform', 'default' => 'none', 'options' => array( 'none' => 'As written', 'uppercase' => 'UPPERCASE', 'capitalize' => 'Capitalize Each Word' ) ),
+				'button_letter_spacing' => array( 'type' => 'spacing', 'label' => 'Letter spacing', 'css_var' => '--mmi-button-letter-spacing', 'default' => '0' ),
+				'button_radius'         => array( 'type' => 'spacing', 'label' => 'Corner radius',  'css_var' => '--mmi-button-radius',         'default' => '2px' ),
+				'button_border_width'   => array( 'type' => 'spacing', 'label' => 'Border width',   'css_var' => '--mmi-button-border-width',   'default' => '1px' ),
+				'button_padding'        => array( 'type' => 'spacing', 'label' => 'Icon button padding', 'css_var' => '--mmi-button-padding', 'default' => '6px 14px', 'note' => 'Buttons with an icon (.mmi-action-btn)' ),
+				'button_margin'         => array( 'type' => 'spacing', 'label' => 'Icon button margin',  'css_var' => '--mmi-button-margin',  'default' => '0' ),
+				'button_primary_bg'           => array( 'type' => 'color', 'label' => 'Primary background',       'css_var' => '--mmi-button-primary-bg',           'default' => '', 'optional' => true, 'follows' => '--mmi-primary', 'note' => 'Empty: Brand Primary' ),
+				'button_primary_text'         => array( 'type' => 'color', 'label' => 'Primary text',             'css_var' => '--mmi-button-primary-text',         'default' => '#ffffff' ),
+				'button_primary_border'       => array( 'type' => 'color', 'label' => 'Primary border',           'css_var' => '--mmi-button-primary-border',       'default' => '', 'optional' => true, 'follows' => '--mmi-primary', 'note' => 'Empty: same as its background' ),
+				'button_primary_hover_bg'     => array( 'type' => 'color', 'label' => 'Primary hover background', 'css_var' => '--mmi-button-primary-hover-bg',     'default' => '', 'optional' => true, 'follows' => '--mmi-primary-hover', 'note' => 'Empty: Brand Primary hover' ),
+				'button_primary_hover_text'   => array( 'type' => 'color', 'label' => 'Primary hover text',       'css_var' => '--mmi-button-primary-hover-text',   'default' => '#ffffff' ),
+				'button_secondary_bg'         => array( 'type' => 'color', 'label' => 'Secondary background',     'css_var' => '--mmi-button-secondary-bg',         'default' => '#ffffff' ),
+				'button_secondary_text'       => array( 'type' => 'color', 'label' => 'Secondary text',           'css_var' => '--mmi-button-secondary-text',       'default' => '#2c3338' ),
+				'button_secondary_border'     => array( 'type' => 'color', 'label' => 'Secondary border',         'css_var' => '--mmi-button-secondary-border',     'default' => '#c3c4c7' ),
+				'button_secondary_hover_bg'   => array( 'type' => 'color', 'label' => 'Secondary hover background', 'css_var' => '--mmi-button-secondary-hover-bg', 'default' => '', 'optional' => true, 'follows' => '--mmi-primary-lightest', 'note' => 'Empty: a light tint of Brand Primary' ),
+				'button_secondary_hover_text' => array( 'type' => 'color', 'label' => 'Secondary hover text',     'css_var' => '--mmi-button-secondary-hover-text', 'default' => '', 'optional' => true, 'follows' => '--mmi-primary-dark-20', 'note' => 'Empty: Brand Primary dark' ),
+				'button_secondary_hover_border' => array( 'type' => 'color', 'label' => 'Secondary hover border', 'css_var' => '--mmi-button-secondary-hover-border', 'default' => '', 'optional' => true, 'follows' => '--mmi-primary', 'note' => 'Empty: Brand Primary' ),
 			),
 			'Logs'          => array(
 				'log_padding'       => array( 'type' => 'spacing', 'label' => 'Container Padding', 'css_var' => '--mmi-log-padding',       'default' => '15px' ),
@@ -447,7 +472,8 @@ class MMI_UI_Styles {
 			$value = $raw[ $key ];
 			switch ( $meta['type'] ) {
 				case 'color':
-					$value = is_string( $value ) && preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) ? $value : $meta['default'];
+					// An optional colour left empty follows its Brand colour (see 'follows').
+					$value = is_string( $value ) && ( preg_match( '/^#[0-9a-fA-F]{6}$/', $value ) || ( '' === $value && ! empty( $meta['optional'] ) ) ) ? $value : $meta['default'];
 					break;
 				case 'select':
 					$value = is_string( $value ) && array_key_exists( $value, $meta['options'] ) ? $value : $meta['default'];

@@ -201,7 +201,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.56.7';
+$mmi_shared_lib_this_copy_version = '1.57.0';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -932,6 +932,9 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 				foreach ( MMI_UI_Styles::field_schema() as $fields ) {
 					foreach ( $fields as $key => $meta ) {
 						$value = MMI_UI_Styles::published_tokens()[ $key ] ?? $meta['default'];
+						if ( '' === $value ) {
+							continue; // an empty optional colour: the CSS falls back to the Brand colour it follows
+						}
 						$css_vars[] = $meta['css_var'] . ':' . $value . ';';
 						// WordPress tints its controls with an "r, g, b" triplet
 						// (--wp-admin-theme-color--rgb); keep it in step with the primary.

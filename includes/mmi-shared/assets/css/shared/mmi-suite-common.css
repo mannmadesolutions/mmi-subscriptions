@@ -345,14 +345,27 @@ body.mmi-page #wpbody-content,
    primary action read as all-primary. Primary, danger, success, link-style,
    pressed (.active) and disabled buttons keep their own rules. */
 .wp-core-ui :where(body.mmi-page #wpbody-content, .mmi-scope) .button:where(:not(.button-primary, .button-danger, .button-success, .button-link, .button-link-delete, .mmi-action-btn, .active, :disabled, .disabled, [disabled])) {
-  color: #2c3338;
-  border-color: #c3c4c7;
-  background: #fff;
+  color: var(--mmi-button-secondary-text, #2c3338);
+  border-color: var(--mmi-button-secondary-border, #c3c4c7);
+  background: var(--mmi-button-secondary-bg, #fff);
 }
 .wp-core-ui :where(body.mmi-page #wpbody-content, .mmi-scope) .button:where(:not(.button-primary, .button-danger, .button-success, .button-link, .button-link-delete, .mmi-action-btn, .active, :disabled, .disabled, [disabled])):is(:hover, :focus, :active) {
-  color: var(--mmi-primary-dark-20, #2d5a1e);
-  border-color: var(--mmi-primary, #45852C);
-  background: var(--mmi-primary-lightest, #f0f6ed);
+  color: var(--mmi-button-secondary-hover-text, var(--mmi-primary-dark-20, #2d5a1e));
+  border-color: var(--mmi-button-secondary-hover-border, var(--mmi-primary, #45852C));
+  background: var(--mmi-button-secondary-hover-bg, var(--mmi-primary-lightest, #f0f6ed));
+}
+
+/* Every button's text and shape: Style Manager → Buttons (shared lib 1.57.0).
+   Same specificity as WordPress's `.wp-core-ui .button` (0,2,0), so it wins
+   by loading later and WordPress's size variants (.button-small, -large,
+   -hero, 0,3,0) still set their own sizes. Fallbacks are WordPress 7's values. */
+.wp-core-ui :where(body.mmi-page #wpbody-content, .mmi-scope) :is(.button, .button-primary, .button-secondary):where(:not(.button-link, .button-link-delete)) {
+  font-size: var(--mmi-button-font-size, 13px);
+  font-weight: var(--mmi-button-font-weight, 500);
+  text-transform: var(--mmi-button-text-transform, none);
+  letter-spacing: var(--mmi-button-letter-spacing, 0);
+  border-width: var(--mmi-button-border-width, 1px);
+  border-radius: var(--mmi-button-radius, 2px);
 }
 .wp-core-ui :where(body.mmi-page #wpbody-content, .mmi-scope) .button-link:where(:not(.button-link-delete)) {
   color: var(--mmi-link);
@@ -1707,16 +1720,18 @@ div.wrap div.mmi-header p,
 .mmi-page .button-primary:hover,
 .mmi-page .button-primary:focus,
 .mmi-page .button-primary:active {
-  background: var(--mmi-primary) !important;
-  border-color: var(--mmi-primary) !important;
+  background: var(--mmi-button-primary-bg, var(--mmi-primary)) !important;
+  border-color: var(--mmi-button-primary-border, var(--mmi-button-primary-bg, var(--mmi-primary))) !important;
+  color: var(--mmi-button-primary-text, #fff);
   box-shadow: none !important;
   text-shadow: none !important;
 }
 
 .mmi-page .button-primary:hover,
 .mmi-page .button-primary:focus {
-  background: var(--mmi-primary-hover) !important;
-  border-color: var(--mmi-primary-hover) !important;
+  background: var(--mmi-button-primary-hover-bg, var(--mmi-primary-hover)) !important;
+  border-color: var(--mmi-button-primary-hover-bg, var(--mmi-primary-hover)) !important;
+  color: var(--mmi-button-primary-hover-text, #fff);
 }
 
 /* Danger button */
@@ -2853,18 +2868,18 @@ div.wrap div.mmi-header p,
 
 /* ── Secondary / neutral action button ──────────────────────────── */
 .mmi-page .button.mmi-action-btn:not(.button-primary) {
-    background: #fff !important;
-    border-color: #c3c4c7 !important;
-    color: var(--mmi-text-primary) !important;
+    background: var(--mmi-button-secondary-bg, #fff) !important;
+    border-color: var(--mmi-button-secondary-border, #c3c4c7) !important;
+    color: var(--mmi-button-secondary-text, var(--mmi-text-primary)) !important;
     box-shadow: none !important;
     text-shadow: none !important;
 }
 
 .mmi-page .button.mmi-action-btn:not(.button-primary):hover,
 .mmi-page .button.mmi-action-btn:not(.button-primary):focus {
-    background: #f0f9ea !important;
-    border-color: var(--mmi-primary) !important;
-    color: var(--mmi-primary-dark) !important;
+    background: var(--mmi-button-secondary-hover-bg, #f0f9ea) !important;
+    border-color: var(--mmi-button-secondary-hover-border, var(--mmi-primary)) !important;
+    color: var(--mmi-button-secondary-hover-text, var(--mmi-primary-dark)) !important;
     box-shadow: none !important;
 }
 
