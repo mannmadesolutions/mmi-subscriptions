@@ -362,10 +362,20 @@ class MMI_Audit_Log {
 		$pages  = max( 1, (int) ceil( $result['total'] / 50 ) );
 		$base   = admin_url( 'admin.php?page=' . self::PAGE_SLUG );
 
-		echo '<div class="wrap mmi-page mmi-audit-log">';
-		echo '<div class="mmi-header"><h1><span class="dashicons dashicons-shield"></span> ' . esc_html__( 'Audit Log', 'mmi-shared' ) . '</h1>';
-		echo '<p class="mmi-header-description">' . esc_html__( 'Append-only record of security-relevant actions across MannMade plugins. Rows are hash-chained; any edit or removal shows up in verification.', 'mmi-shared' ) . '</p></div>';
-		echo '<div class="wp-header-end"></div>';
+		// A site's admin shell (mmi-admin's MMI Admin tabs on mannmade.us) may open the page with its own
+		// header and tab row; it prints the wrap and header, and this page closes the wrap as usual.
+		$shell = array(
+			'title'       => __( 'Audit Log', 'mmi-shared' ),
+			'icon'        => 'dashicons-shield',
+			'description' => __( 'Append-only record of security-relevant actions across MannMade plugins. Rows are hash-chained; any edit or removal shows up in verification.', 'mmi-shared' ),
+			'class'       => 'mmi-audit-log',
+		);
+		if ( ! apply_filters( 'mmi_page_shell_open', false, self::PAGE_SLUG, $shell ) ) {
+			echo '<div class="wrap mmi-page mmi-audit-log">';
+			echo '<div class="mmi-header"><h1><span class="dashicons ' . esc_attr( $shell['icon'] ) . '"></span> ' . esc_html( $shell['title'] ) . '</h1>';
+			echo '<p class="mmi-header-description">' . esc_html( $shell['description'] ) . '</p></div>';
+			echo '<div class="wp-header-end"></div>';
+		}
 
 		if ( $verify !== null ) {
 			$class = $verify['ok'] ? 'notice-success' : 'notice-error';

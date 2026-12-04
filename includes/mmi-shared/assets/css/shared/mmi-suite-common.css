@@ -1326,6 +1326,14 @@ div.wrap div.mmi-header p,
   margin: var(--mmi-stat-meta-margin, 6px 0 0);
 }
 
+/* Label, number and meta each take their own line, also when a screen writes
+ * them as <span>s: inline, they ran together ("6LIVE" on Product Variants,
+ * 2026-12-04). The order is the markup's; the suite's is label, number, meta
+ * (Style Manager → Stat Tiles → Copy Markup). */
+.mmi-stat-box > :is(.mmi-stat-label, .mmi-stat-value, .mmi-stat-meta) {
+  display: block;
+}
+
 /* VIP Tool Cards - Sleek Modern Design */
 .mmi-vip-tools-grid {
   display: grid;
