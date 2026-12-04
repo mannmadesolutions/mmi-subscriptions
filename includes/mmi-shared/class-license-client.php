@@ -130,12 +130,45 @@ class MMI_License_Client {
             $response['license_key'] = $license_key;
             $this->persist( $plugin_slug, $license_key, $response, $domain );
             $this->reset_failures( $plugin_slug );
-        } else {
-            /* Server explicitly said invalid — purge local cache. */
-            $this->clear( $plugin_slug );
+            return $this->follow_move( $response, $license_key, $plugin_slug, $domain ) ?? $response;
         }
 
+        $moved = $this->follow_move( $response, $license_key, $plugin_slug, $domain );
+        if ( null !== $moved ) {
+            return $moved;
+        }
+
+        /* Server explicitly said invalid — purge local cache. */
+        $this->clear( $plugin_slug );
+
         return $response;
+    }
+
+    /**
+     * The license server answers a check-in with move_to_key when staff
+     * moved this site onto another license (a paid key bought for a site
+     * still running its automatic trial). Activate that key in place of the
+     * one sent; on success its activate response is the result, otherwise
+     * null and the caller keeps what it had.
+     */
+    private function follow_move( array $response, string $sent_key, string $plugin_slug, string $domain ): ?array {
+        $move_to = isset( $response['move_to_key'] ) && is_string( $response['move_to_key'] ) ? trim( $response['move_to_key'] ) : '';
+        if ( '' === $move_to || $move_to === $sent_key ) {
+            return null;
+        }
+
+        $activated = $this->activate( $move_to, $plugin_slug, $domain );
+        if ( empty( $activated['valid'] ) ) {
+            if ( class_exists( 'MMI_Logger' ) ) {
+                MMI_Logger::warn( 'License move: the new key did not activate', [ 'plugin' => $plugin_slug, 'error' => (string) ( $activated['error'] ?? '' ) ], 'general', 'MMI_License_Client' );
+            }
+            return null;
+        }
+
+        if ( class_exists( 'MMI_Logger' ) ) {
+            MMI_Logger::info( 'License move: this site now uses the license it was moved to', [ 'plugin' => $plugin_slug ], 'general', 'MMI_License_Client' );
+        }
+        return $activated;
     }
 
     /**
@@ -304,6 +337,13 @@ class MMI_License_Client {
 
         if ( class_exists( 'MMI_Settings' ) ) {
             MMI_Settings::set( $cache_key, time() );
+        }
+
+        if ( ! empty( $response['license_key'] ) && ! class_exists( 'MMI_License_Manager' ) ) {
+            $moved = $this->follow_move( $response, (string) $response['license_key'], $plugin_slug, $domain );
+            if ( null !== $moved ) {
+                return $moved + [ 'success' => true ];
+            }
         }
 
         return $response;

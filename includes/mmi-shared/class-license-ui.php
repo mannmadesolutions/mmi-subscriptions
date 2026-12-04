@@ -98,7 +98,7 @@ class MMI_License_UI {
 		$data     = $resolved['data'];
 		$nonce    = wp_create_nonce( self::NONCE_ACTION );
 
-		echo '<div class="mmi-card mmi-license-panel" data-mmi-license-slug="' . esc_attr( $plugin_slug ) . '">';
+		echo '<div class="mmi-card mmi-license-panel" id="mmi-license-' . esc_attr( $plugin_slug ) . '" data-mmi-license-slug="' . esc_attr( $plugin_slug ) . '">';
 		echo '<h2>' . esc_html__( 'License', 'mmi-shared' ) . '</h2>';
 		echo '<div class="mmi-card-body">';
 
