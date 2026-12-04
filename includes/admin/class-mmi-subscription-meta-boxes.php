@@ -359,7 +359,7 @@ class MMI_Subscription_Meta_Boxes {
 		<div class="postbox">
 			<div class="postbox-header"><h2 class="hndle"><?php esc_html_e( 'Line Items', 'mmi-subscriptions' ); ?></h2></div>
 			<div class="inside mmisub-inside-flush">
-				<table class="widefat striped mmisub-table">
+				<table class="mmisub-table mmi-uniform-table">
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'Product', 'mmi-subscriptions' ); ?></th>
@@ -427,7 +427,7 @@ class MMI_Subscription_Meta_Boxes {
 				<?php if ( empty( $rows ) ) : ?>
 					<p class="mmisub-empty"><?php esc_html_e( 'No related orders.', 'mmi-subscriptions' ); ?></p>
 				<?php else : ?>
-				<table class="widefat striped mmisub-table">
+				<table class="mmisub-table mmi-uniform-table">
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'Order', 'mmi-subscriptions' ); ?></th>
