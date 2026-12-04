@@ -4485,6 +4485,124 @@ body.mmi-page .mmi-toolbar .mmi-btn-profile:not([hidden]):not(.hidden) {
     border-bottom: 1px solid var(--mmi-process-actions-border-color, #e0e0e0);
 }
 
+/* ── Rules (shared lib 1.57.5, 2026-12-04) ──────────────────────────────────
+ * A list of rules a process follows, one a row, in the order they apply:
+ * modelled on Product Titles' Title rules (mmi-data-pipeline's Workbench,
+ * TitleRules.tsx). Owner, 2026-12-04: KB articles' Writing rules take this
+ * layout as a Style Manager element (group "Rules").
+ *
+ *   .mmi-rules            wrapper
+ *   .mmi-rules-sub        a list's heading (h4); .mmi-rules-desc its line
+ *   .mmi-rules-list      wp-list-table widefat striped, inside .mmi-table-scroll-wrapper
+ *     td.mmi-rules-pos    the order number;  td.mmi-rules-name  the rule
+ *     (strong label + .mmi-rules-about, or the rule's own text)
+ *     td.mmi-rules-actions  Edit, .mmi-rules-icon-btn move up/down, .mmi-rules-delete
+ *     tr.is-off           a switched-off rule;  tr.is-editing  the one in the form
+ *   .mmi-rules-form       the inline add/edit form, above the list it edits:
+ *     .mmi-rules-fields > .mmi-rules-field (.mmi-rules-grow, .mmi-rules-check),
+ *     .mmi-rules-label, .mmi-rules-buttons
+ * A rule that always applies shows a checked, disabled .mmi-toggle-switch.
+ */
+.mmi-rules-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: var(--mmi-rules-sub-margin, 18px 0 4px);
+    font-size: 14px;
+}
+.mmi-rules-desc {
+    margin: 0 0 8px;
+}
+.mmi-rules-list th {
+    white-space: nowrap;
+}
+.mmi-rules-list .mmi-rules-pos {
+    width: 2.5em;
+    color: var(--mmi-rules-muted, #646970);
+}
+.mmi-rules-list .mmi-rules-about {
+    margin-top: 2px;
+    font-weight: 400;
+    color: var(--mmi-rules-muted, #646970);
+}
+.mmi-rules-list tr.is-off td:not(.mmi-rules-actions) {
+    opacity: var(--mmi-rules-off-opacity, 0.55);
+}
+.mmi-rules-list tr.is-editing td {
+    box-shadow: inset 0 0 0 9999px var(--mmi-rules-editing-bg, #f0f6ed);
+}
+.mmi-rules-list .mmi-rules-actions {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+.mmi-rules-actions .button {
+    vertical-align: top;
+}
+.mmi-rules-actions > * + * {
+    margin-left: 4px;
+}
+.mmi-rules-actions .dashicons {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    vertical-align: text-bottom;
+}
+.mmi-rules-actions .button.mmi-rules-icon-btn {
+    padding-inline: 4px;
+}
+.mmi-rules-actions .button.mmi-rules-delete:not(:disabled) {
+    color: var(--mmi-rules-danger, #b32d2e);
+}
+.mmi-rules-form {
+    margin: 0 0 12px;
+    padding: var(--mmi-rules-form-padding, 12px);
+    border: 1px solid var(--mmi-rules-form-border, #dcdcde);
+    border-radius: var(--mmi-rules-form-radius, 4px);
+    background: var(--mmi-rules-form-bg, #ffffff);
+}
+.mmi-rules-form[hidden] {
+    display: none;
+}
+.mmi-rules-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.mmi-rules-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.mmi-rules-grow {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.mmi-rules-grow :is(input[type="text"], textarea) {
+    width: 100%;
+}
+.mmi-rules-check {
+    flex-direction: row;
+    align-items: center;
+    min-height: 30px;
+}
+.mmi-rules-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--mmi-rules-muted, #646970);
+}
+.mmi-rules-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
 /* ── Button style per element type (shared lib 1.45.0, 2026-10-04) ──────────
  * Style Manager → "Button Styles" picks which shared button family the plain
  * WordPress `.button`s inside each container render as, suite-wide, without

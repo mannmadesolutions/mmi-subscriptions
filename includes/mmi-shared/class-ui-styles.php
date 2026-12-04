@@ -346,6 +346,18 @@ class MMI_UI_Styles {
 				'process_actions_border_color' => array( 'type' => 'color',   'label' => 'Bottom Divider', 'css_var' => '--mmi-process-actions-border-color', 'default' => '#e0e0e0' ),
 				'process_actions_justify'      => array( 'type' => 'select',  'label' => 'Alignment',      'css_var' => '--mmi-process-actions-justify',      'default' => 'flex-start', 'options' => array( 'flex-start' => 'Left', 'center' => 'Center', 'flex-end' => 'Right', 'space-between' => 'Spread' ) ),
 			),
+			// .mmi-rules, modelled on Product Titles' Title rules 2026-12-04 (shared lib 1.57.5); first used by KB Writing rules.
+			'Rules'         => array(
+				'rules_muted'        => array( 'type' => 'color',   'label' => 'Order Number & Notes',  'css_var' => '--mmi-rules-muted',        'default' => '#646970' ),
+				'rules_editing_bg'   => array( 'type' => 'color',   'label' => 'Row Being Edited',      'css_var' => '--mmi-rules-editing-bg',   'default' => '#f0f6ed' ),
+				'rules_off_opacity'  => array( 'type' => 'select',  'label' => 'Switched-Off Row',      'css_var' => '--mmi-rules-off-opacity',  'default' => '0.55', 'options' => array( '0.4' => 'Faint (40%)', '0.55' => 'Dimmed (55%)', '0.7' => 'Light (70%)' ) ),
+				'rules_danger'       => array( 'type' => 'color',   'label' => 'Delete Button',         'css_var' => '--mmi-rules-danger',       'default' => '#b32d2e' ),
+				'rules_sub_margin'   => array( 'type' => 'spacing', 'label' => 'List Heading Margin',   'css_var' => '--mmi-rules-sub-margin',   'default' => '18px 0 4px' ),
+				'rules_form_bg'      => array( 'type' => 'color',   'label' => 'Form Background',       'css_var' => '--mmi-rules-form-bg',      'default' => '#ffffff' ),
+				'rules_form_border'  => array( 'type' => 'color',   'label' => 'Form Border',           'css_var' => '--mmi-rules-form-border',  'default' => '#dcdcde' ),
+				'rules_form_radius'  => array( 'type' => 'spacing', 'label' => 'Form Corner Radius',    'css_var' => '--mmi-rules-form-radius',  'default' => '4px' ),
+				'rules_form_padding' => array( 'type' => 'spacing', 'label' => 'Form Padding',          'css_var' => '--mmi-rules-form-padding', 'default' => '12px' ),
+			),
 			// .mmi-statusbar, promoted from mmi-reverb-integration 2026-10-03 (shared lib 1.44.0).
 			'Status Bar'    => array(
 				'statusbar_bg'     => array( 'type' => 'color',   'label' => 'Background',     'css_var' => '--mmi-statusbar-bg',     'default' => '#ffffff' ),
