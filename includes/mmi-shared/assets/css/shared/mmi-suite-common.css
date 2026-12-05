@@ -4494,10 +4494,19 @@ body.mmi-page .mmi-toolbar .mmi-btn-profile:not([hidden]):not(.hidden) {
  *   .mmi-rules            wrapper
  *   .mmi-rules-sub        a list's heading (h4); .mmi-rules-desc its line
  *   .mmi-rules-list      wp-list-table widefat striped, inside .mmi-table-scroll-wrapper
+ *     td.mmi-rules-drag   button.mmi-rules-handle: drag the row (jquery-ui-sortable,
+ *                         placeholder class mmi-rules-placeholder) or move it with
+ *                         the arrow keys (lib 1.57.6; replaces up/down buttons)
  *     td.mmi-rules-pos    the order number;  td.mmi-rules-name  the rule
- *     (strong label + .mmi-rules-about, or the rule's own text)
- *     td.mmi-rules-actions  Edit, .mmi-rules-icon-btn move up/down, .mmi-rules-delete
- *     tr.is-off           a switched-off rule;  tr.is-editing  the one in the form
+ *     (strong label + .mmi-rules-about, or the rule's own text; .mmi-rules-risk
+ *     under it says what can go wrong while a guarding rule is off, --warning
+ *     for the milder kind)
+ *     td.mmi-rules-use    its .mmi-toggle-switch (kept bright on a row that is off)
+ *     td.mmi-rules-actions  Edit, .mmi-rules-icon-btn, .mmi-rules-delete
+ *     tr.is-off           a switched-off rule;  tr.is-risk-off  one that guards
+ *                         something (red edge);  tr.is-editing  the one in the form
+ *     tr.mmi-rules-confirm  a second click before switching a guarding rule off:
+ *                         a full-width notice inline row under it
  *   .mmi-rules-form       the inline add/edit form, above the list it edits:
  *     .mmi-rules-fields > .mmi-rules-field (.mmi-rules-grow, .mmi-rules-check),
  *     .mmi-rules-label, .mmi-rules-buttons
@@ -4526,8 +4535,95 @@ body.mmi-page .mmi-toolbar .mmi-btn-profile:not([hidden]):not(.hidden) {
     font-weight: 400;
     color: var(--mmi-rules-muted, #646970);
 }
-.mmi-rules-list tr.is-off td:not(.mmi-rules-actions) {
+/* :where() keeps this at two classes, so the warning rule below can lift the name cell back up. */
+.mmi-rules-list tr.is-off td:where(:not(.mmi-rules-actions, .mmi-rules-use, .mmi-rules-drag)) {
     opacity: var(--mmi-rules-off-opacity, 0.55);
+}
+/* A guarding rule that is off stays readable: its warning must not fade with it. */
+.mmi-rules-list tr.is-risk-off td.mmi-rules-name {
+    opacity: 1;
+    color: var(--mmi-rules-muted, #646970);
+}
+.mmi-rules-list tr.is-risk-off td:first-child {
+    box-shadow: inset 3px 0 0 var(--mmi-rules-danger, #b32d2e);
+}
+.mmi-rules-risk {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--mmi-rules-danger, #b32d2e);
+}
+.mmi-rules-risk--warning {
+    color: var(--mmi-rules-warning, #996800);
+}
+.mmi-rules-risk .dashicons {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+}
+.mmi-rules-list .mmi-rules-drag {
+    width: 1%;
+    padding-right: 0;
+    white-space: nowrap;
+}
+.mmi-rules-list .mmi-rules-use {
+    width: 1%;
+    white-space: nowrap;
+}
+.mmi-rules-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--mmi-rules-handle-color, #8c8f94);
+    cursor: grab;
+    touch-action: none;
+}
+.mmi-rules-handle .dashicons {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+}
+.mmi-rules-handle:hover:not(:disabled) {
+    color: var(--mmi-primary, #45852C);
+    background: var(--mmi-bg-tertiary, #f6f7f7);
+}
+.mmi-rules-handle:focus-visible {
+    outline: 2px solid var(--mmi-primary, #45852C);
+    outline-offset: 1px;
+}
+.mmi-rules-handle:disabled {
+    cursor: default;
+    opacity: 0.35;
+}
+.mmi-rules-list tr.ui-sortable-helper {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    cursor: grabbing;
+}
+.mmi-rules-list tr.ui-sortable-helper td {
+    background: #ffffff;
+}
+.mmi-rules-list tr.mmi-rules-placeholder td {
+    background: var(--mmi-rules-drop-bg, #f0f6fc);
+    border: 1px dashed #c3c4c7;
+}
+.mmi-rules-list tr.mmi-rules-confirm td {
+    padding: 0 8px 8px;
+    background: transparent;
+}
+.mmi-rules-list tr.mmi-rules-confirm .notice {
+    margin: 4px 0 0;
+}
+.mmi-rules-confirm-buttons .button + .button {
+    margin-left: 4px;
 }
 .mmi-rules-list tr.is-editing td {
     box-shadow: inset 0 0 0 9999px var(--mmi-rules-editing-bg, #f0f6ed);
