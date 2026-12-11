@@ -300,8 +300,10 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 				? '<a href="' . esc_url( $href ) . '" style="color:' . esc_attr( $color ) . ';text-decoration:none;">' . esc_html( $text ) . '</a>'
 				: esc_html( $text );
 
+			// The picture opens the product's page on the store that sold it, like its name.
+			$img       = '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '" width="88" style="width:88px;max-width:88px;height:auto;border-radius:6px;display:block;border:0;">';
 			$logo_cell = $logo !== ''
-				? '<td style="width:88px;padding:0 16px 0 0;vertical-align:top;"><img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '" width="88" style="width:88px;max-width:88px;height:auto;border-radius:6px;display:block;"></td>'
+				? '<td style="width:88px;padding:0 16px 0 0;vertical-align:top;">' . ( $url !== '' ? '<a href="' . esc_url( $url ) . '" style="display:block;text-decoration:none;">' . $img . '</a>' : $img ) . '</td>'
 				: '';
 
 			$meta = array();
