@@ -162,6 +162,15 @@ return array(
 		'status'    => 'live',
 	),
 
+	'distributors.brand_support' => array(
+		'provider'  => 'mmi-distributors',
+		'consumers' => array( 'mmi-data-pipeline' ),
+		'title'     => 'Brand support page',
+		'pitch'     => 'Saves the maker\'s own support page with a new brand, so license emails send customers to the people who built the product.',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
+
 	/* ── Provider: mmi-data-pipeline ────── */
 	'pipeline.source_filter' => array(
 		'provider'  => 'mmi-data-pipeline',

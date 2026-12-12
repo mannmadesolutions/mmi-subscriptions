@@ -188,14 +188,23 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 		/* ── One email for every pending title ─────────────────────────────── */
 
 		/**
+		 * The license email, laid out like the store's WooCommerce order emails
+		 * and wrapped in their header and footer (MMI_Email_Templates::
+		 * render_store_email()): a greeting, who to ask for help, then one
+		 * product row per license, as in WooCommerce's order summary, with its
+		 * key, download and the maker's support button. Internal references
+		 * (the distributor's PO, its vendor name) are never shown.
+		 *
 		 * @param array $args {
 		 *     @type string $customer_name
 		 *     @type array  $items list of {
-		 *         name, logo_url?, product_url?, vendor_name?, brand_url?,
+		 *         name, logo_url?, product_url?, sku?,
+		 *         price? (as the order shows it, "$179.00"), price_was? (struck through when on sale),
+		 *         brand_name?, brand_logo_url?, brand_url? (the brand's archive), brand_support_url?,
 		 *         license_key? (one code per line; "Serial Number: X" shows as label + code),
 		 *         instructions? (the maker's own steps, shown as body text),
-		 *         download_url?, support_url?,
-		 *         order_number?, po_number?,
+		 *         download_url?, support_url? (the distributor's; used when there is no brand_support_url),
+		 *         order_number?,
 		 *         downloads? list of {label, url} — one button per platform
 		 *                    (e.g. SkuPort's separate OSX/Windows links);
 		 *                    takes precedence over the single download_url
@@ -209,57 +218,67 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			}
 
 			$items = array_values( array_filter( (array) ( $args['items'] ?? array() ), 'is_array' ) );
-			$first = trim( (string) ( $args['customer_name'] ?? '' ) ) ?: __( 'there', 'mmi-shared' );
+			$first = trim( (string) ( $args['customer_name'] ?? '' ) );
 
-			// The store's WooCommerce email colors, as every customer notice uses
-			// (MMI_Email_Templates::render_customer_notice()), so this matches its
-			// order emails; the light washes and borders are tints of its accent.
 			// Email clients need inline styles; there is no stylesheet to put these in.
+			// The store's own WooCommerce email colors, as its order emails use.
 			$accent = (string) get_option( 'woocommerce_email_base_color', '#720eec' );
 			$c      = array(
-				'dark'   => get_option( 'woocommerce_email_text_color', '#3c3c3c' ),
-				'muted'  => get_option( 'woocommerce_email_footer_text_color', '#767676' ),
-				'accent' => $accent,
-				'wash'   => MMI_Email_Templates::tint( $accent, 0.95 ),
-				'edge'   => MMI_Email_Templates::tint( $accent, 0.78 ),
-				'border' => '#e5e7eb',
+				'accent'      => $accent,
+				'on_accent'   => function_exists( 'wc_hex_is_light' ) && wc_hex_is_light( $accent ) ? '#000000' : '#ffffff',
+				'muted'       => get_option( 'woocommerce_email_footer_text_color', '#767676' ),
+				'wash'        => MMI_Email_Templates::tint( $accent, 0.95 ),
+				'edge'        => MMI_Email_Templates::tint( $accent, 0.78 ),
 			);
 
+			$count  = count( $items );
+			$brands = array_values( array_unique( array_filter( array_map( static fn( $i ) => trim( (string) ( $i['brand_name'] ?? '' ) ), $items ) ) ) );
+			$orders = array_values( array_unique( array_filter( array_map( static fn( $i ) => trim( (string) ( $i['order_number'] ?? '' ) ), $items ) ) ) );
+
+			$intro = '<p>' . ( $first !== ''
+				/* translators: %s: customer's first name */
+				? esc_html( sprintf( __( 'Hi %s,', 'mmi-shared' ), $first ) )
+				: esc_html__( 'Hi,', 'mmi-shared' ) ) . '</p>';
+			$intro .= '<p>' . ( $count === 1
+				? sprintf(
+					/* translators: %s: product name */
+					esc_html__( 'Your license for %s is ready. Your license key and download link are below.', 'mmi-shared' ),
+					'<strong>' . esc_html( (string) ( $items[0]['name'] ?? '' ) ) . '</strong>'
+				)
+				: esc_html( sprintf(
+					/* translators: %d: number of products */
+					__( 'Your licenses for the %d products you bought are ready. Each one\'s license key and download link are below.', 'mmi-shared' ),
+					$count
+				) ) ) . '</p>';
+			// Who to ask for installation and activation help, before anything
+			// else: a reply to this email reaches the store, which can't answer it.
+			$intro .= '<p>' . esc_html( count( $brands ) === 1
+				? sprintf(
+					/* translators: %s: brand name */
+					_n( '%1$s makes and supports this product. For help installing or activating it, use the support button below: %1$s can answer those questions, and a reply to this email can\'t.', '%1$s makes and supports these products. For help installing or activating one, use the support button under it: %1$s can answer those questions, and a reply to this email can\'t.', $count, 'mmi-shared' ),
+					$brands[0]
+				)
+				: __( 'Each product is made and supported by its maker. For help installing or activating one, use the support button under it: the maker can answer those questions, and a reply to this email can\'t.', 'mmi-shared' )
+			) . '</p>';
+
+			$heading_span = count( $orders ) === 1
+				/* translators: %s: order number */
+				? '<span>' . esc_html( sprintf( __( 'Order #%s', 'mmi-shared' ), $orders[0] ) ) . '</span>'
+				: '';
+
 			$cards = '';
-			foreach ( $items as $item ) {
-				$cards .= self::render_item_card( $item, $c );
+			foreach ( $items as $i => $item ) {
+				$cards .= ( $i > 0 ? '<div class="hr hr-top"></div>' : '' ) . self::render_item_card( $item, $c );
 			}
 
-			// One support notice for the whole email rather than per card —
-			// the per-card support button carries the vendor-specific link.
-			$notice = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 20px;border:1px solid ' . esc_attr( $c['border'] ) . ';border-radius:6px;">'
-				. '<tr><td style="padding:12px 16px;font-size:13px;line-height:1.55;color:' . esc_attr( $c['muted'] ) . ';">'
-				. esc_html__( 'Each product below is made and supported by its manufacturer, not by us. For installation or activation help, use the "Manufacturer Support" link on that product — replies to this email can\'t answer those questions.', 'mmi-shared' )
-				. '</td></tr></table>';
+			$body = '<div class="email-introduction">' . $intro . '</div>'
+				. '<h2 class="email-order-detail-heading">' . esc_html( _n( 'Your license', 'Your licenses', $count, 'mmi-shared' ) ) . $heading_span . '</h2>'
+				. $cards;
 
-			$count = count( $items );
-
-			return MMI_Email_Templates::render_customer_notice( array(
-				'box_heading' => $count === 1
-					? sprintf(
-						/* translators: %s: product name */
-						esc_html__( 'Your %s license is ready', 'mmi-shared' ),
-						esc_html( (string) ( $items[0]['name'] ?? '' ) )
-					)
-					: sprintf(
-						/* translators: %d: number of products */
-						esc_html__( 'Your %d software licenses are ready', 'mmi-shared' ),
-						$count
-					),
-				'box_subtext' => sprintf(
-					/* translators: %s: customer's first name */
-					esc_html__( 'Hi %s — here\'s everything you need for each product you purchased.', 'mmi-shared' ),
-					esc_html( $first )
-				),
-				'body_html'   => $notice . $cards,
-				'cta_url'     => home_url(),
-				'cta_label'   => esc_html__( 'Visit Our Store', 'mmi-shared' ),
-			) );
+			return MMI_Email_Templates::render_store_email(
+				_n( 'Your license is ready', 'Your licenses are ready', $count, 'mmi-shared' ),
+				$body
+			);
 		}
 
 		/**
@@ -276,54 +295,65 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			return array( '', trim( $line ) );
 		}
 
+		/** One product: WooCommerce's order-summary row, then its key, steps and buttons. */
 		private static function render_item_card( array $item, array $c ): string {
-			$name     = trim( (string) ( $item['name'] ?? '' ) );
-			$logo     = trim( (string) ( $item['logo_url'] ?? '' ) );
-			$url      = trim( (string) ( $item['product_url'] ?? '' ) );
-			$vendor   = trim( (string) ( $item['vendor_name'] ?? '' ) );
-			$brand    = trim( (string) ( $item['brand_url'] ?? '' ) );
-			$license  = trim( (string) ( $item['license_key'] ?? '' ) );
-			$notes    = trim( (string) ( $item['instructions'] ?? '' ) );
-			$download = trim( (string) ( $item['download_url'] ?? '' ) );
-			$downloads = array_values( array_filter(
+			$name       = trim( (string) ( $item['name'] ?? '' ) );
+			$logo       = trim( (string) ( $item['logo_url'] ?? '' ) );
+			$url        = trim( (string) ( $item['product_url'] ?? '' ) );
+			$sku        = trim( (string) ( $item['sku'] ?? '' ) );
+			$price      = trim( (string) ( $item['price'] ?? '' ) );
+			$price_was  = trim( (string) ( $item['price_was'] ?? '' ) );
+			$brand      = trim( (string) ( $item['brand_name'] ?? '' ) );
+			$brand_logo = trim( (string) ( $item['brand_logo_url'] ?? '' ) );
+			$brand_url  = trim( (string) ( $item['brand_url'] ?? '' ) );
+			$license    = trim( (string) ( $item['license_key'] ?? '' ) );
+			$notes      = trim( (string) ( $item['instructions'] ?? '' ) );
+			$download   = trim( (string) ( $item['download_url'] ?? '' ) );
+			// The brand's own support page; the distributor's link only when the brand has none.
+			$brand_help = trim( (string) ( $item['brand_support_url'] ?? '' ) );
+			$support    = $brand_help ?: trim( (string) ( $item['support_url'] ?? '' ) );
+			$downloads  = array_values( array_filter(
 				(array) ( $item['downloads'] ?? array() ),
 				static fn( $d ) => is_array( $d ) && trim( (string) ( $d['url'] ?? '' ) ) !== ''
 			) );
 			if ( ! $downloads && $download !== '' ) {
 				$downloads = array( array( 'label' => '', 'url' => $download ) );
 			}
-			$support  = trim( (string) ( $item['support_url'] ?? '' ) );
-			$order_no = trim( (string) ( $item['order_number'] ?? '' ) );
-			$po       = trim( (string) ( $item['po_number'] ?? '' ) );
 
-			$link = static fn( string $href, string $text, string $color ): string => $href !== ''
-				? '<a href="' . esc_url( $href ) . '" style="color:' . esc_attr( $color ) . ';text-decoration:none;">' . esc_html( $text ) . '</a>'
-				: esc_html( $text );
+			$wrap_link = static fn( string $href, string $inner ): string => $href !== ''
+				? '<a href="' . esc_url( $href ) . '" style="text-decoration:none;">' . $inner . '</a>'
+				: $inner;
 
-			// The picture opens the product's page on the store that sold it, like its name.
-			$img       = '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '" width="88" style="width:88px;max-width:88px;height:auto;border-radius:6px;display:block;border:0;">';
-			$logo_cell = $logo !== ''
-				? '<td style="width:88px;padding:0 16px 0 0;vertical-align:top;">' . ( $url !== '' ? '<a href="' . esc_url( $url ) . '" style="display:block;text-decoration:none;">' . $img . '</a>' : $img ) . '</td>'
+			// The picture and name open the product's page on the store that sold it.
+			$thumb = $logo !== ''
+				? '<td class="email-order-item-thumbnail" style="width:72px;">' . $wrap_link( $url, '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $name ) . '" width="48" style="width:48px;">' ) . '</td>'
 				: '';
 
 			$meta = array();
-			if ( $vendor !== '' ) {
-				$meta[] = $link( $brand, $vendor, $c['accent'] );
+			if ( $sku !== '' ) {
+				/* translators: %s: product SKU */
+				$meta[] = esc_html( sprintf( __( 'SKU %s', 'mmi-shared' ), $sku ) );
 			}
-			if ( $order_no !== '' ) {
-				/* translators: %s: order number */
-				$meta[] = esc_html( sprintf( __( 'Order #%s', 'mmi-shared' ), $order_no ) );
-			}
-			if ( $po !== '' ) {
-				/* translators: %s: vendor purchase-order number */
-				$meta[] = esc_html( sprintf( __( 'Ref %s', 'mmi-shared' ), $po ) );
+			// The brand's logo opens its page on the store, with every product it makes.
+			if ( $brand !== '' ) {
+				$mark   = $brand_logo !== ''
+					? '<img src="' . esc_url( $brand_logo ) . '" alt="' . esc_attr( $brand ) . '" height="32" style="height:32px;width:auto;margin:6px 0 0;">'
+					: esc_html( $brand );
+				$meta[] = $wrap_link( $brand_url, $mark );
 			}
 
-			$header = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;"><tr>' . $logo_cell
-				. '<td style="vertical-align:top;">'
-				. '<p style="margin:0 0 6px;font-size:16px;font-weight:600;line-height:1.35;color:' . esc_attr( $c['dark'] ) . ';">' . $link( $url, $name, $c['dark'] ) . '</p>'
-				. ( $meta ? '<p style="margin:0;font-size:12px;line-height:1.5;color:' . esc_attr( $c['muted'] ) . ';">' . implode( ' &middot; ', $meta ) . '</p>' : '' )
-				. '</td></tr></table>';
+			$price_html = $price !== ''
+				? ( $price_was !== '' ? '<span style="text-decoration:line-through;opacity:.6;">' . esc_html( $price_was ) . '</span> ' : '' ) . esc_html( $price )
+				: '';
+
+			$row = '<table class="email-order-details" role="presentation" cellspacing="0" cellpadding="0" width="100%"><tr class="order_item">'
+				. '<td class="td font-family text-align-left" style="vertical-align:middle;word-wrap:break-word;">'
+				. '<table class="order-item-data" role="presentation"><tr>' . $thumb
+				. '<td><h3 class="wc-product-name" style="font-size:inherit;font-weight:inherit;">' . $wrap_link( $url, esc_html( $name ) ) . '</h3>'
+				. ( $meta ? '<div class="email-order-item-meta">' . implode( '<br>', $meta ) . '</div>' : '' )
+				. '</td></tr></table></td>'
+				. ( $price_html !== '' ? '<td class="td font-family text-align-right" style="vertical-align:middle;text-align:right;white-space:nowrap;">' . $price_html . '</td>' : '' )
+				. '</tr></table>';
 
 			// Each license line: its label small, the code alone in the box; a
 			// link (an authorization URL) as a link.
@@ -331,34 +361,41 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			foreach ( array_filter( array_map( 'trim', preg_split( '/\R/', $license ) ) ) as $line ) {
 				[ $label, $value ] = self::license_parts( $line );
 				$value_html = preg_match( '~^https?://\S+$~i', $value )
-					? '<a href="' . esc_url( $value ) . '" style="color:' . esc_attr( $c['accent'] ) . ';word-break:break-all;">' . esc_html( $value ) . '</a>'
+					? '<a href="' . esc_url( $value ) . '" style="word-break:break-all;">' . esc_html( $value ) . '</a>'
 					: esc_html( $value );
-				$codes .= '<p style="margin:16px 0 6px;font-size:11px;line-height:1.4;color:' . esc_attr( $c['muted'] ) . ';text-transform:uppercase;letter-spacing:.06em;">' . esc_html( $label !== '' ? $label : __( 'License Key', 'mmi-shared' ) ) . '</p>'
-					. '<p style="margin:0;font-family:SFMono-Regular,Consolas,Menlo,monospace;font-size:15px;font-weight:500;letter-spacing:.03em;line-height:1.5;background:' . esc_attr( $c['wash'] ) . ';border:1px solid ' . esc_attr( $c['edge'] ) . ';border-radius:6px;padding:10px 14px;color:' . esc_attr( $c['dark'] ) . ';word-break:break-all;">' . $value_html . '</p>';
+				$codes .= '<p style="margin:20px 0 6px;font-size:12px;line-height:1.4;color:' . esc_attr( $c['muted'] ) . ';text-transform:uppercase;letter-spacing:.06em;">' . esc_html( $label !== '' ? $label : __( 'License Key', 'mmi-shared' ) ) . '</p>'
+					. '<p style="margin:0;font-family:SFMono-Regular,Consolas,Menlo,monospace;font-size:16px;font-weight:500;letter-spacing:.03em;line-height:1.5;background:' . esc_attr( $c['wash'] ) . ';border:1px solid ' . esc_attr( $c['edge'] ) . ';border-radius:4px;padding:12px 16px;word-break:break-all;">' . $value_html . '</p>';
 			}
 
 			// The maker's own instructions: body text, its addresses clickable.
 			$notes_html = $notes !== ''
-				? '<p style="margin:14px 0 0;font-size:13px;line-height:1.6;color:' . esc_attr( $c['dark'] ) . ';">'
-					. nl2br( preg_replace( '~<a ~', '<a style="color:' . esc_attr( $c['accent'] ) . ';" ', make_clickable( esc_html( $notes ) ) ) )
-					. '</p>'
+				? '<p style="margin:16px 0 0;">' . nl2br( make_clickable( esc_html( $notes ) ) ) . '</p>'
 				: '';
+
+			// WooCommerce's own button (templates/emails/email-button.php), filled and outlined.
+			$button = static fn( string $href, string $text, bool $filled ): string => '<a href="' . esc_url( $href ) . '" style="display:inline-block;margin:0 8px 8px 0;padding:14px 28px;border-radius:4px;font-weight:bold;font-size:15px;text-decoration:none;'
+				. ( $filled
+					? 'background-color:' . esc_attr( $c['accent'] ) . ';color:' . esc_attr( $c['on_accent'] ) . ';border:1px solid ' . esc_attr( $c['accent'] ) . ';'
+					: 'background-color:transparent;color:' . esc_attr( $c['accent'] ) . ';border:1px solid ' . esc_attr( $c['accent'] ) . ';' )
+				. '">' . esc_html( $text ) . '</a>';
 
 			$buttons = '';
 			foreach ( $downloads as $d ) {
-				$label = trim( (string) ( $d['label'] ?? '' ) );
-				$text  = $label !== ''
+				$label    = trim( (string) ( $d['label'] ?? '' ) );
+				$buttons .= $button( (string) $d['url'], $label !== ''
 					/* translators: %s: platform, e.g. "OSX" */
 					? sprintf( __( 'Download (%s)', 'mmi-shared' ), $label )
-					: __( 'Download', 'mmi-shared' );
-				$buttons .= '<a href="' . esc_url( (string) $d['url'] ) . '" style="display:inline-block;margin:18px 8px 0 0;padding:10px 18px;background:' . esc_attr( $c['accent'] ) . ';color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:500;">' . esc_html( $text ) . '</a>';
+					: __( 'Download', 'mmi-shared' ), true );
 			}
 			if ( $support !== '' ) {
-				$buttons .= '<a href="' . esc_url( $support ) . '" style="display:inline-block;margin:18px 0 0;padding:9px 16px;border:1px solid ' . esc_attr( $c['edge'] ) . ';color:' . esc_attr( $c['accent'] ) . ';text-decoration:none;border-radius:6px;font-size:14px;font-weight:500;">' . esc_html__( 'Manufacturer Support', 'mmi-shared' ) . '</a>';
+				// Named for the brand only when the link is the brand's own page.
+				$buttons .= $button( $support, $brand !== '' && $brand_help !== ''
+					/* translators: %s: brand name */
+					? sprintf( __( 'Contact %s support', 'mmi-shared' ), $brand )
+					: __( 'Product support', 'mmi-shared' ), false );
 			}
 
-			return '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 16px;background:#ffffff;border:1px solid ' . esc_attr( $c['border'] ) . ';border-radius:8px;">'
-				. '<tr><td style="padding:20px;">' . $header . $codes . $notes_html . $buttons . '</td></tr></table>';
+			return $row . $codes . $notes_html . ( $buttons !== '' ? '<p style="margin:24px 0 0;">' . $buttons . '</p>' : '' );
 		}
 
 		/**

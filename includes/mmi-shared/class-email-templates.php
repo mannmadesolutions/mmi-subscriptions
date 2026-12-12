@@ -831,4 +831,31 @@ class MMI_Email_Templates {
 			. '</table>'
 			. '</body></html>';
 	}
+
+	/* ── render_store_email() — a customer email in WooCommerce's own frame ──── */
+
+	/**
+	 * $body_html inside the store's WooCommerce email header and footer (its
+	 * logo, heading, fonts, colors and footer text, whichever email design the
+	 * store uses), with WooCommerce's stylesheet inlined, so the email looks
+	 * like the store's own order emails. The body may use WooCommerce's email
+	 * classes (email-introduction, email-order-details, order-item-data,
+	 * email-order-detail-heading) to take their styles. Without WooCommerce,
+	 * falls back to render_customer_notice().
+	 */
+	public static function render_store_email( string $heading, string $body_html ): string {
+		$emails = function_exists( 'WC' ) ? WC()->mailer()->get_emails() : array();
+		$styler = $emails ? reset( $emails ) : null;
+		if ( ! $styler instanceof \WC_Email ) {
+			return self::render_customer_notice( array( 'box_heading' => $heading, 'body_html' => $body_html ) );
+		}
+
+		ob_start();
+		/** WooCommerce's own email header (WC_Emails::email_header()). */
+		do_action( 'woocommerce_email_header', $heading, null );
+		echo wp_kses_post( $body_html );
+		/** WooCommerce's own email footer (WC_Emails::email_footer()). */
+		do_action( 'woocommerce_email_footer', null );
+		return $styler->style_inline( (string) ob_get_clean() );
+	}
 }
