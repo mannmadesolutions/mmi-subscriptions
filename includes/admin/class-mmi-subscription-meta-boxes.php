@@ -88,6 +88,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Details box ───────────────────────────────────────────────────────────
 
+	/** The Subscription Details box: status, customer, recurring total, payment method, length, parent order, sign-up fee, trial, license key and suite tier. */
 	private static function render_details( MMI_Subscription $subscription ): void {
 		$period       = $subscription->get_billing_period();
 		$interval     = $subscription->get_billing_interval();
@@ -203,6 +204,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Actions box (sidebar) ─────────────────────────────────────────────────
 
+	/** The sidebar Subscription Actions box: change status with an optional note, and Process Renewal Now for active or on-hold subscriptions. */
 	private static function render_actions( MMI_Subscription $subscription ): void {
 		$id       = $subscription->get_id();
 		$current  = 'mmisub-' . str_replace( 'mmisub-', '', $subscription->get_status() );
@@ -248,6 +250,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Schedule box (sidebar) ────────────────────────────────────────────────
 
+	/** The sidebar Schedule box: read-only dates, the editable dates form, and a warning when next payment is overdue or has no renewal queued. */
 	private static function render_schedule( MMI_Subscription $subscription ): void {
 		$id          = $subscription->get_id();
 		$labels      = self::date_labels();
@@ -353,6 +356,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Line items box ────────────────────────────────────────────────────────
 
+	/** The Line Items box: product, quantity and total for each item. */
 	private static function render_line_items( MMI_Subscription $subscription ): void {
 		$currency = [ 'currency' => $subscription->get_currency() ];
 		?>
@@ -403,6 +407,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Related orders box ────────────────────────────────────────────────────
 
+	/** The Related Orders box: the parent order and every renewal order, newest first. */
 	private static function render_related_orders( MMI_Subscription $subscription ): void {
 		$rows   = [];
 		$parent = $subscription->get_parent_order();
@@ -469,6 +474,7 @@ class MMI_Subscription_Meta_Boxes {
 
 	// ── Order notes box ───────────────────────────────────────────────────────
 
+	/** The Subscription Notes box: the add-note form (optionally sent to the customer) and the notes, newest first. */
 	private static function render_order_notes( MMI_Subscription $subscription ): void {
 		$id    = $subscription->get_id();
 		$notes = wc_get_order_notes( [

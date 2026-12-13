@@ -18,6 +18,7 @@ class MMI_Subscription_DB {
 
     /* ── Table creation ─────────────────────────────────────────────────── */
 
+    /** Creates or updates the {prefix}mmi_subscriptions table with dbDelta() and records the table version. */
     public static function create_table(): void {
         global $wpdb;
 

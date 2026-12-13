@@ -5,7 +5,7 @@
  * Enforces the "_subscription_limit" product meta, preventing customers from
  * holding more than one subscription to the same product when that limit is set.
  *
- * Mirrors WCS_Limiter (class-wcs-limiter.php) from WooCommerce Subscriptions.
+ * Mirrors WCS_Limiter from WooCommerce Subscriptions.
  *
  * Options for _subscription_limit:
  *   'no'     — no restriction (default)
@@ -30,6 +30,7 @@ class MMI_Subscriptions_Limiter {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the purchasability check and the order-again gate for limited products. */
 	public static function init(): void {
 		// Use WooCommerce's standard purchasability filter (fired by WC_Product::is_purchasable()).
 		// WCS-specific filters (woocommerce_subscription_is_purchasable) are only fired by the
@@ -133,7 +134,7 @@ class MMI_Subscriptions_Limiter {
 			$order = self::$order_again_context;
 		}
 		if ( ! ( $order instanceof WC_Order ) && isset( $_GET['order_again'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only lookup; WC verifies the nonce.
-			$order = wc_get_order( absint( $_GET['order_again'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$order = wc_get_order( absint( $_GET['order_again'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only lookup of the order being re-ordered; cast with absint() and WC verifies the nonce
 		}
 		if ( ! ( $order instanceof WC_Order ) ) {
 			return $statuses;

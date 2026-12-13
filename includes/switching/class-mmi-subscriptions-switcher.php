@@ -17,6 +17,7 @@ class MMI_Subscriptions_Switcher {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks switch-link handling, add-to-cart validation, the cart message and switch processing at classic and block checkout. */
 	public static function init(): void {
 		add_filter( 'woocommerce_add_to_cart_validation',    [ self::class, 'validate_switch_request' ], 10, 4 );
 		add_filter( 'woocommerce_cart_item_permalink',       [ self::class, 'maybe_remove_permalink' ], 10, 3 );
@@ -32,7 +33,7 @@ class MMI_Subscriptions_Switcher {
 	 * Processes ?switch-subscription=&item=&signature= links (same as WCS).
 	 */
 	public static function handle_switch_link(): void {
-		if ( ! isset( $_GET['switch-subscription'], $_GET['item'], $_GET['_wpnonce'] ) ) { // phpcs:ignore
+		if ( ! isset( $_GET['switch-subscription'], $_GET['item'], $_GET['_wpnonce'] ) ) { // phpcs:ignore -- presence check only; the nonce is verified below before anything happens
 			return;
 		}
 
@@ -119,11 +120,13 @@ class MMI_Subscriptions_Switcher {
 		return $passed;
 	}
 
+	/** Cart item permalink filter; returns the permalink unchanged in every case today. */
 	public static function maybe_remove_permalink( string $permalink, array $cart_item, string $cart_item_key ): string {
 		// Keep permalink if not a switch scenario.
 		return $permalink;
 	}
 
+	/** Replaces the add-to-cart notice with "complete checkout to switch" while a switch is in progress. */
 	public static function switch_cart_message( string $message, $products ): string {
 		if ( WC()->session && WC()->session->get( 'mmi_switch_subscription' ) ) {
 			return esc_html__( 'Subscription plan added to cart. Complete checkout to switch.', 'mmi-subscriptions' );

@@ -25,6 +25,7 @@ class MMI_Subscription_Payment_Gateways {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the checkout gateway filter, the Stripe token and recurring-metadata filters, and WCS gateway priming. */
 	public static function init(): void {
 		// Filter available gateways at checkout.
 		add_filter( 'woocommerce_available_payment_gateways', [ self::class, 'get_available_payment_gateways' ], 20 );

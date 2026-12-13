@@ -23,6 +23,7 @@ class MMI_Subscription_License_Bridge {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks license creation, renewal, cancellation and expiry to subscription events, unless mmi-admin's adapter handles them or there is no license manager. */
 	public static function init(): void {
 		// Only wire up if the MMI License Manager is present.
 		if ( ! class_exists( 'MMI_License_Manager' ) ) {

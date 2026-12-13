@@ -57,6 +57,7 @@ class MMI_Subscriptions_Settings extends WC_Settings_Page {
 
 	// ── Constructor ───────────────────────────────────────────────────────────
 
+	/** Sets up the WooCommerce → Settings → Subscriptions tab and routes its option reads to MMI_Settings. */
 	public function __construct() {
 		$this->id    = 'mmi_subscriptions';
 		$this->label = __( 'Subscriptions', 'mmi-subscriptions' );
@@ -414,7 +415,7 @@ class MMI_Subscriptions_Settings extends WC_Settings_Page {
 	protected function save_settings_for_current_section(): void {
 		// WC already verified the nonce in WC_Admin_Settings::save() before
 		// calling this action, so additional nonce verification is not required.
-		// phpcs:disable WordPress.Security.NonceVerification
+		// phpcs:disable WordPress.Security.NonceVerification -- WC_Admin_Settings::save() verified the nonce before calling this; each field is sanitized below
 
 		if ( ! mmi_subscriptions_user_can() ) {
 			mmisub_audit( 'settings.update', [ 'outcome' => 'denied' ] );

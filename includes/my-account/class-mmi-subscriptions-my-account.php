@@ -21,6 +21,7 @@ class MMI_Subscriptions_My_Account {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the My Account list and single-view endpoints, the menu item, and the self-service action handlers. */
 	public static function init(): void {
 		// Register endpoint.
 		add_action( 'init',                         [ self::class, 'add_endpoint' ] );
@@ -46,19 +47,23 @@ class MMI_Subscriptions_My_Account {
 
 	// ── Endpoint registration ─────────────────────────────────────────────────
 
+	/** Registers the My Account subscriptions list endpoint. */
 	public static function add_endpoint(): void {
 		add_rewrite_endpoint( self::ENDPOINT, EP_ROOT | EP_PAGES );
 	}
 
+	/** Adds the list endpoint to WordPress's public query vars. */
 	public static function add_query_var( array $vars ): array {
 		$vars[] = self::ENDPOINT;
 		return $vars;
 	}
 
+	/** Registers the single-subscription view endpoint (view-mmi-subscription/<id>). */
 	public static function add_single_endpoint(): void {
 		add_rewrite_endpoint( 'view-mmi-subscription', EP_ROOT | EP_PAGES );
 	}
 
+	/** Adds the single-view endpoint to WordPress's public query vars. */
 	public static function add_single_query_var( array $vars ): array {
 		$vars[] = 'view-mmi-subscription';
 		return $vars;
@@ -121,6 +126,7 @@ class MMI_Subscriptions_My_Account {
 		return array_merge( self::markup_defaults(), array_filter( $args, static function ( $v ) { return null !== $v && '' !== $v; } ) );
 	}
 
+	/** Renders the subscriptions list: the assigned Bricks template when there is one, otherwise the built-in table. */
 	public static function render_endpoint(): void {
 		$template_id = class_exists( 'MMI_Subscriptions_Bricks' ) ? MMI_Subscriptions_Bricks::template_id( MMI_Subscriptions_Bricks::TYPE_LIST ) : 0;
 		if ( $template_id ) {
@@ -213,6 +219,7 @@ class MMI_Subscriptions_My_Account {
 		exit;
 	}
 
+	/** Renders the customer's own subscription: the assigned Bricks template when there is one, otherwise the built-in details. */
 	public static function render_single_subscription(): void {
 		$subscription = self::get_requested_subscription();
 
@@ -471,10 +478,10 @@ class MMI_Subscriptions_My_Account {
 	 * any unpaid renewal order, so the next retry or Pay uses it too).
 	 */
 	public static function handle_change_payment_method(): void {
-		if ( empty( $_POST['mmisub_cpm_subscription'] ) || empty( $_POST['mmisub_cpm_token'] ) ) { // phpcs:ignore
+		if ( empty( $_POST['mmisub_cpm_subscription'] ) || empty( $_POST['mmisub_cpm_token'] ) ) { // phpcs:ignore -- presence check only; the nonce is verified below before anything is saved
 			return;
 		}
-		$subscription_id = absint( $_POST['mmisub_cpm_subscription'] ); // phpcs:ignore
+		$subscription_id = absint( $_POST['mmisub_cpm_subscription'] ); // phpcs:ignore -- cast with absint(); needed to build the nonce action checked on the next line
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_mmisub_cpm_nonce'] ?? '' ) ), 'mmisub_change_payment_method_' . $subscription_id ) ) {
 			wc_add_notice( __( 'Security check failed. Please try again.', 'mmi-subscriptions' ), 'error' );
 			self::audit_denied( 'subscription.payment_method_change', $subscription_id, 'bad_nonce' );
@@ -490,7 +497,7 @@ class MMI_Subscriptions_My_Account {
 			return;
 		}
 
-		$token    = WC_Payment_Tokens::get( absint( $_POST['mmisub_cpm_token'] ) ); // phpcs:ignore
+		$token    = WC_Payment_Tokens::get( absint( $_POST['mmisub_cpm_token'] ) ); // phpcs:ignore -- nonce verified above; cast with absint() and the token must belong to this user
 		$gateways = self::get_payment_method_gateways();
 		if ( ! $token || (int) $token->get_user_id() !== $user_id || ! isset( $gateways[ $token->get_gateway_id() ] ) ) {
 			wc_add_notice( __( 'That payment method is not available.', 'mmi-subscriptions' ), 'error' );
@@ -539,13 +546,13 @@ class MMI_Subscriptions_My_Account {
 	 * Processes GET action links from the My Account subscriptions page.
 	 */
 	public static function handle_actions(): void {
-		if ( ! isset( $_GET['mmi_sub_action'], $_GET['subscription_id'], $_GET['_wpnonce'] ) ) { // phpcs:ignore
+		if ( ! isset( $_GET['mmi_sub_action'], $_GET['subscription_id'], $_GET['_wpnonce'] ) ) { // phpcs:ignore -- presence check only; the nonce is verified below before any action runs
 			return;
 		}
 
-		$action          = sanitize_key( wp_unslash( $_GET['mmi_sub_action'] ) ); // phpcs:ignore
-		$subscription_id = absint( $_GET['subscription_id'] ); // phpcs:ignore
-		$nonce           = sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ); // phpcs:ignore
+		$action          = sanitize_key( wp_unslash( $_GET['mmi_sub_action'] ) ); // phpcs:ignore -- unslashed and sanitize_key(); part of the nonce action verified below
+		$subscription_id = absint( $_GET['subscription_id'] ); // phpcs:ignore -- cast with absint(); part of the nonce action verified below
+		$nonce           = sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ); // phpcs:ignore -- this is the nonce itself, verified with wp_verify_nonce() below
 
 		if ( ! wp_verify_nonce( $nonce, "mmi_sub_{$action}_{$subscription_id}" ) ) {
 			wc_add_notice( __( 'Security check failed. Please try again.', 'mmi-subscriptions' ), 'error' );
@@ -825,6 +832,7 @@ class MMI_Subscriptions_My_Account {
 		return $statuses[ $key ] ?? ucfirst( $subscription->get_status() );
 	}
 
+	/** The next payment date in the store's date format, or "N/A" when none is set. */
 	private static function format_next_payment( MMI_Subscription $subscription ): string {
 		$ts = $subscription->get_date( 'next_payment' );
 		if ( ! $ts ) {
@@ -833,6 +841,7 @@ class MMI_Subscriptions_My_Account {
 		return self::format_date( $ts );
 	}
 
+	/** A timestamp in the store's date format, or "N/A" for 0. */
 	private static function format_date( int $timestamp ): string {
 		if ( ! $timestamp ) {
 			return __( 'N/A', 'mmi-subscriptions' );

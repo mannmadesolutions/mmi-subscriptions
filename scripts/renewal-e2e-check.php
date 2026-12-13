@@ -47,10 +47,12 @@ $GLOBALS['mmisub_e2e'] = [
 	'sales'      => null,
 ];
 
+/** Prints one timestamped (UTC) line to stdout. */
 function mmisub_e2e_say( string $msg ): void {
 	fwrite( STDOUT, '[' . gmdate( 'H:i:s' ) . '] ' . $msg . "\n" );
 }
 
+/** Prints PASS or FAIL for one check and records each failure for the final result. */
 function mmisub_e2e_check( bool $ok, string $label ): void {
 	global $mmisub_e2e;
 	mmisub_e2e_say( ( $ok ? 'PASS ' : 'FAIL ' ) . $label );
@@ -97,6 +99,7 @@ PHP;
 	file_put_contents( $mmisub_e2e['mu_file'], $code );
 }
 
+/** The product to test with: MMISUB_E2E_PRODUCT when set (if it is a subscription product), else the first published subscription product that issues no license. */
 function mmisub_e2e_pick_product(): ?WC_Product {
 	global $mmisub_e2e;
 	if ( $mmisub_e2e['product_id'] ) {
@@ -112,6 +115,7 @@ function mmisub_e2e_pick_product(): ?WC_Product {
 	return null;
 }
 
+/** Deletes everything the run made: its orders, subscription and renewals, their scheduled actions and tax rows, the temporary mu-plugin; restores the product's total_sales and reports anything left behind. */
 function mmisub_e2e_cleanup(): void {
 	global $mmisub_e2e, $wpdb;
 	$sub_id = (int) $mmisub_e2e['sub_id'];

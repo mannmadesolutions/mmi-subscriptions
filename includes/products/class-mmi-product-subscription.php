@@ -24,14 +24,15 @@ class MMI_Product_Subscription extends WC_Product_Simple {
 	/** @var string */
 	public string $product_type = 'mmi_subscription';
 
+	/** WooCommerce product type slug for a simple subscription. */
 	public function get_type(): string {
 		return 'mmi_subscription';
 	}
 
 	/**
 	 * Returns the recurring price, falling back to _subscription_price when
-	 * _price is empty (products saved before the _price sync hook was added).
-	 * This ensures is_purchasable() returns true for legacy subscription products.
+	 * _price is empty (a product whose _price was never synced from it), so
+	 * is_purchasable() stays true for it.
 	 *
 	 * @param  string $context
 	 * @return string
@@ -68,6 +69,7 @@ class MMI_Product_Variable_Subscription extends WC_Product_Variable {
 	/** @var string */
 	public string $product_type = 'mmi_variable_subscription';
 
+	/** WooCommerce product type slug for a variable subscription (the parent). */
 	public function get_type(): string {
 		return 'mmi_variable_subscription';
 	}
@@ -131,6 +133,7 @@ class MMI_Product_Subscription_Variation extends WC_Product_Variation {
 	/** @var string */
 	public string $product_type = 'mmi_subscription_variation';
 
+	/** WooCommerce product type slug for one variation of a variable subscription. */
 	public function get_type(): string {
 		return 'mmi_subscription_variation';
 	}
@@ -812,6 +815,7 @@ add_action( 'woocommerce_product_options_general_product_data', static function 
 add_action( 'woocommerce_process_product_meta_mmi_subscription', 'mmisub_save_subscription_meta' );
 add_action( 'woocommerce_process_product_meta_mmi_variable_subscription', 'mmisub_save_subscription_meta' );
 
+/** Saves the subscription billing fields, syncs WooCommerce's own price fields from them, and saves the shipping, limit and gifting options. */
 function mmisub_save_subscription_meta( int $post_id ): void {
 	$product = wc_get_product( $post_id );
 	if ( ! $product ) {
@@ -830,27 +834,27 @@ function mmisub_save_subscription_meta( int $post_id ): void {
 	];
 
 	foreach ( $fields as $field ) {
-		if ( isset( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			$product->update_meta_data( $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
+			$product->update_meta_data( $field, sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		}
 	}
 
 	// Sync WC core pricing properties so the product has a valid price for shop
 	// listings, add-to-cart, and WC's own price-display logic.
 	// Only runs when _subscription_price is present (i.e. a subscription product).
-	if ( isset( $_POST['_subscription_price'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-		// phpcs:ignore WordPress.Security.NonceVerification
+	if ( isset( $_POST['_subscription_price'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		$sub_price  = wc_format_decimal( sanitize_text_field( wp_unslash( $_POST['_subscription_price'] ) ) );
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		$sale_price = isset( $_POST['_sale_price'] ) ? wc_format_decimal( sanitize_text_field( wp_unslash( $_POST['_sale_price'] ) ) ) : '';
 
 		$product->set_regular_price( $sub_price );
 		$product->set_sale_price( '' !== $sale_price ? $sale_price : '' );
 
 		// Determine whether a sale schedule makes the product currently on sale.
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		$date_from = isset( $_POST['_sale_price_dates_from'] ) ? wc_clean( wp_unslash( $_POST['_sale_price_dates_from'] ) ) : '';
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		$date_to   = isset( $_POST['_sale_price_dates_to'] )   ? wc_clean( wp_unslash( $_POST['_sale_price_dates_to'] ) )   : '';
 		$now       = time();
 		$ts_from   = $date_from ? strtotime( $date_from ) : '';
@@ -866,24 +870,24 @@ function mmisub_save_subscription_meta( int $post_id ): void {
 
 	// One Time Shipping checkbox — absent from $_POST means unchecked.
 	if ( $product->is_type( [ 'mmi_subscription', 'mmi_variable_subscription' ] ) ) {
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		$one_time_shipping = isset( $_POST['_subscription_one_time_shipping'] ) ? 'yes' : 'no';
 		$product->update_meta_data( '_subscription_one_time_shipping', $one_time_shipping );
 
 		// Limit Subscription — only saved when field is present in POST.
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		if ( isset( $_POST['_subscription_limit'] ) ) {
 			$allowed_limits = [ 'no', 'active', 'any' ];
-			// phpcs:ignore WordPress.Security.NonceVerification
+			// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 			$limit = sanitize_key( wp_unslash( $_POST['_subscription_limit'] ) );
 			$product->update_meta_data( '_subscription_limit', in_array( $limit, $allowed_limits, true ) ? $limit : 'no' );
 		}
 
 		// Gifting — only saved when field is present in POST.
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 		if ( isset( $_POST['_subscription_gifting'] ) ) {
 			$allowed_gifting = [ 'use_global', 'enabled', 'disabled' ];
-			// phpcs:ignore WordPress.Security.NonceVerification
+			// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the product-edit nonce before it fires this save hook; values are unslashed and sanitized
 			$gifting = sanitize_key( wp_unslash( $_POST['_subscription_gifting'] ) );
 			$product->update_meta_data( '_subscription_gifting', in_array( $gifting, $allowed_gifting, true ) ? $gifting : 'use_global' );
 		}
@@ -961,14 +965,14 @@ add_action( 'woocommerce_save_product_variation', static function ( int $variati
 		'_subscription_trial_period',
 	];
 	foreach ( $fields as $field ) {
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the variation-save nonce before it fires this hook; values are unslashed and sanitized
 		if ( isset( $_POST[ $field ][ $loop ] ) ) {
-			update_post_meta( $variation_id, $field, sanitize_text_field( wp_unslash( $_POST[ $field ][ $loop ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			update_post_meta( $variation_id, $field, sanitize_text_field( wp_unslash( $_POST[ $field ][ $loop ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the variation-save nonce before it fires this hook; values are unslashed and sanitized
 		}
 	}
 
 	// An unticked checkbox posts nothing, so absence means "billed per period".
-	// phpcs:ignore WordPress.Security.NonceVerification
+	// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the variation-save nonce before it fires this hook; values are unslashed and sanitized
 	if ( isset( $_POST[ MMISUB_ONE_TIME_META ][ $loop ] ) ) {
 		update_post_meta( $variation_id, MMISUB_ONE_TIME_META, 'yes' );
 	} else {
@@ -977,9 +981,9 @@ add_action( 'woocommerce_save_product_variation', static function ( int $variati
 
 	// Sync WC's own price meta so get_variation_prices() returns valid values
 	// for shop displays and add-to-cart purchasability checks.
-	// phpcs:ignore WordPress.Security.NonceVerification
+	// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the variation-save nonce before it fires this hook; values are unslashed and sanitized
 	$sub_price = isset( $_POST['_subscription_price'][ $loop ] )
-		? wc_format_decimal( sanitize_text_field( wp_unslash( $_POST['_subscription_price'][ $loop ] ) ) ) // phpcs:ignore WordPress.Security.NonceVerification
+		? wc_format_decimal( sanitize_text_field( wp_unslash( $_POST['_subscription_price'][ $loop ] ) ) ) // phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the variation-save nonce before it fires this hook; values are unslashed and sanitized
 		: '';
 
 	if ( '' !== $sub_price ) {
@@ -1057,7 +1061,7 @@ add_action( 'admin_init', static function () {
 		// audit-ok: ids only, limited to subscription product types (dozens); one-time backfill
 		'posts_per_page' => -1,
 		'fields'         => 'ids',
-		'tax_query'      => [ // phpcs:ignore WordPress.DB.SlowDBQuery
+		'tax_query'      => [ // phpcs:ignore WordPress.DB.SlowDBQuery -- one-time admin backfill, guarded by an option flag
 			[
 				'taxonomy' => 'product_type',
 				'field'    => 'slug',

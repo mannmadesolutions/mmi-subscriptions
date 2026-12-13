@@ -33,6 +33,7 @@ class MMI_Subscriptions_Coupons {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the subscription coupon types, their validation and discount rules, recurring-coupon storage at checkout and the payment-limit field. */
 	public static function init(): void {
 		// Register custom discount types.
 		add_filter( 'woocommerce_coupon_discount_types',   [ self::class, 'register_discount_types' ] );
@@ -610,9 +611,9 @@ class MMI_Subscriptions_Coupons {
 	 * @param  WC_Coupon $coupon
 	 */
 	public static function save_payment_limit_field( int $coupon_id, WC_Coupon $coupon ): void {
-		// phpcs:ignore WordPress.Security.NonceVerification
+		// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the coupon-edit nonce before it fires woocommerce_coupon_options_save; the value is cast with absint()
 		if ( isset( $_POST[ self::PAYMENT_LIMIT_META ] ) ) {
-			// phpcs:ignore WordPress.Security.NonceVerification
+			// phpcs:ignore WordPress.Security.NonceVerification -- WooCommerce checks the coupon-edit nonce before it fires woocommerce_coupon_options_save; the value is cast with absint()
 			update_post_meta( $coupon_id, self::PAYMENT_LIMIT_META, absint( wp_unslash( $_POST[ self::PAYMENT_LIMIT_META ] ) ) );
 		}
 	}

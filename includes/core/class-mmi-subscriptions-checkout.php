@@ -19,6 +19,7 @@ class MMI_Subscriptions_Checkout {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks subscription creation at classic and block checkout, late so other order-processed handlers run first. */
 	public static function init(): void {
 		// Hook late so other plugins (mmi-admin's license handling) run first.
 		add_action( 'woocommerce_checkout_order_processed',       [ self::class, 'process_checkout' ], 100, 2 );

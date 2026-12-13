@@ -27,9 +27,13 @@ if ( ! class_exists( 'WP_CLI' ) ) {
 	// When run via eval-file, WP-CLI stubs may not be available.
 	// Provide a minimal fallback so the script is usable in both contexts.
 	class WP_CLI {
+		/** Prints a plain line. */
 		public static function log( string $msg ): void   { echo $msg . "\n"; }
+		/** Prints a line prefixed [SUCCESS]. */
 		public static function success( string $msg ): void { echo '[SUCCESS] ' . $msg . "\n"; }
+		/** Prints a line prefixed [WARNING]. */
 		public static function warning( string $msg ): void { echo '[WARNING] ' . $msg . "\n"; }
+		/** Prints a line prefixed [ERROR] and exits with status 1 unless $exit is false. */
 		public static function error( string $msg, bool $exit = true ): void {
 			echo '[ERROR] ' . $msg . "\n";
 			if ( $exit ) {
@@ -57,6 +61,7 @@ class MMI_WCS_Migration {
 	private int  $skipped  = 0;
 	private int  $failed   = 0;
 
+	/** Sets dry-run mode and the batch size (at least 1). */
 	public function __construct( bool $dry_run = false, int $batch = 50 ) {
 		$this->dry_run = $dry_run;
 		$this->batch   = max( 1, $batch );
@@ -64,6 +69,7 @@ class MMI_WCS_Migration {
 
 	// ── Entry point ───────────────────────────────────────────────────────────
 
+	/** Migrates every WCS subscription in batches and prints the migrated, skipped and failed counts. Does nothing when shop_subscription isn't registered. */
 	public function run(): void {
 		WP_CLI::log( sprintf(
 			'Starting MMI Subscriptions migration (dry_run=%s, batch=%d)…',
@@ -99,9 +105,10 @@ class MMI_WCS_Migration {
 
 	// ── WCS query ─────────────────────────────────────────────────────────────
 
+	/** One page of WCS subscription IDs. */
 	private function get_wcs_subscription_ids( int $offset, int $limit ): array {
-		// WCS stores subscriptions as CPT shop_subscription on legacy WC,
-		// or as HPOS type shop_subscription on WC 8+ with HPOS enabled.
+		// WCS stores subscriptions as shop_subscription posts (WooCommerce post storage),
+		// or as HPOS orders of that type on WC 8+ with HPOS enabled.
 		if ( class_exists( 'WC_Data_Store' ) ) {
 			$ids = wc_get_orders( [
 				'type'   => 'shop_subscription',
@@ -112,7 +119,7 @@ class MMI_WCS_Migration {
 			return is_array( $ids ) ? $ids : [];
 		}
 
-		// Fallback: legacy CPT query.
+		// Without WooCommerce data stores, query the shop_subscription posts directly.
 		$posts = get_posts( [
 			'post_type'      => 'shop_subscription',
 			'posts_per_page' => $limit,
@@ -125,6 +132,7 @@ class MMI_WCS_Migration {
 
 	// ── Subscription migration ────────────────────────────────────────────────
 
+	/** Copies one WCS subscription into a new MMI subscription, skipping one already migrated (matched on _mmi_migrated_from_wcs). In dry-run it only counts. */
 	private function migrate_subscription( int $wcs_id ): void {
 		// Check if already migrated.
 		$existing = wc_get_orders( [
@@ -386,6 +394,7 @@ class MMI_WCS_Migration {
 		];
 	}
 
+	/** Name, quantity and total of each product line on a WCS subscription object. */
 	private function extract_line_items( WC_Order $order ): array {
 		$items = [];
 		foreach ( $order->get_items() as $item ) {
@@ -403,6 +412,7 @@ class MMI_WCS_Migration {
 		return $items;
 	}
 
+	/** Name, quantity and line total of each product line, read straight from the order-item tables (for when WCS isn't loaded). */
 	private function extract_line_items_from_post( int $post_id ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare(
@@ -424,6 +434,7 @@ class MMI_WCS_Migration {
 		return $items;
 	}
 
+	/** The subscription's order notes and action-log comments, oldest first. */
 	private function extract_notes_from_post( int $post_id ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare(

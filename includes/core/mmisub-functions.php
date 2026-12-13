@@ -492,9 +492,9 @@ function mmisub_get_option( string $key, $default = false ) {
 /**
  * Returns the enabled switching modes ('between_variations', 'between_grouped').
  *
- * The settings page stores two checkboxes; code previously read a combined
- * `mmi_subs_allow_switching` array that nothing ever wrote, so switching could
- * never be enabled. The legacy array is still honoured if present.
+ * The settings page stores two checkboxes (mmi_subs_allow_switching_between_variations
+ * and mmi_subs_allow_switching_between_grouped). A combined
+ * `mmi_subs_allow_switching` array is also honoured when present.
  *
  * @return string[]
  */

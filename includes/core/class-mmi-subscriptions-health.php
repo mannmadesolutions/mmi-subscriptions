@@ -3,9 +3,9 @@
  * MMI Subscriptions Health
  *
  * Makes silent renewal failures loud:
- *  - logs every failed subscription Action Scheduler event (a fatal inside a
- *    renewal previously surfaced only as a "failed" row in the AS table — the
- *    July 2026 renewal of #175493 failed this way and went unnoticed for weeks);
+ *  - logs every failed subscription Action Scheduler event (otherwise a fatal
+ *    inside a renewal shows only as a "failed" row in the AS table, which
+ *    can go unnoticed for weeks);
  *  - an admin notice listing failed renewal events and active subscriptions
  *    whose next payment date has passed with nothing queued;
  *  - an admin notice on a duplicate (staging) site, where renewals are paused
@@ -31,6 +31,7 @@ class MMI_Subscriptions_Health {
 	/** A next payment this far in the past with no queued renewal counts as missed. */
 	const OVERDUE_GRACE = HOUR_IN_SECONDS;
 
+	/** Hooks the Action Scheduler failure listeners and, in admin, the notices and their admin-post handler. */
 	public static function init(): void {
 		add_action( 'action_scheduler_failed_execution', [ self::class, 'on_action_failed' ], 10, 2 );
 		add_action( 'action_scheduler_unexpected_shutdown', [ self::class, 'on_action_failed' ], 10, 2 );
@@ -106,7 +107,7 @@ class MMI_Subscriptions_Health {
 				'status'     => [ 'wc-mmisub-active' ],
 				'limit'      => 50,
 				'return'     => 'ids',
-				'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery -- capped at 50 IDs and cached for 10 minutes
 					[
 						'key'     => '_mmi_sub_next_payment',
 						'value'   => [ '0000-00-00 00:00:01', gmdate( 'Y-m-d H:i:s', time() - self::OVERDUE_GRACE ) ],
@@ -127,6 +128,7 @@ class MMI_Subscriptions_Health {
 		return $issues;
 	}
 
+	/** Whether a renewal payment action is queued for this subscription. */
 	private static function has_queued_renewal( int $sub_id ): bool {
 		return (bool) as_next_scheduled_action( MMI_Subscription_Scheduler::HOOK_PAYMENT, [ 'subscription_id' => $sub_id ], MMI_Subscription_Scheduler::ACTION_GROUP );
 	}
@@ -147,6 +149,7 @@ class MMI_Subscriptions_Health {
 
 	// ── Notices ───────────────────────────────────────────────────────────────
 
+	/** Prints the duplicate-site notice and the failed / overdue renewals notice for admins who manage subscriptions. */
 	public static function render_notices(): void {
 		if ( ! mmi_subscriptions_user_can() ) {
 			return;
@@ -204,6 +207,7 @@ class MMI_Subscriptions_Health {
 		<?php
 	}
 
+	/** Warns that renewals are paused on this copy of the store, with a button to mark it as the live site. */
 	private static function render_duplicate_site_notice(): void {
 		$stored = (string) MMI_Settings::get( MMISUB_SITE_URL_LOCK_KEY, '' );
 		$live   = str_replace( MMISUB_SITE_URL_LOCK_MARKER, '', $stored );
@@ -227,6 +231,7 @@ class MMI_Subscriptions_Health {
 		<?php
 	}
 
+	/** A nonced admin-post URL for one notice action (dismiss or set_live). */
 	private static function action_url( string $action ): string {
 		return wp_nonce_url(
 			add_query_arg( [ 'action' => 'mmisub_health', 'do' => $action ], admin_url( 'admin-post.php' ) ),
@@ -234,8 +239,9 @@ class MMI_Subscriptions_Health {
 		);
 	}
 
+	/** Handles the notice buttons: dismiss records the time for this admin, set_live resumes renewals on this site. */
 	public static function handle_notice_action(): void {
-		$do = sanitize_key( wp_unslash( $_GET['do'] ?? '' ) ); // phpcs:ignore
+		$do = sanitize_key( wp_unslash( $_GET['do'] ?? '' ) ); // phpcs:ignore -- sanitize_key(); check_admin_referer() verifies it on the next line
 		check_admin_referer( 'mmisub_health_' . $do );
 		if ( ! mmi_subscriptions_user_can() ) {
 			mmisub_audit( 'health.' . ( 'set_live' === $do ? 'set_live' : 'notice_action' ), [ 'outcome' => 'denied' ] );

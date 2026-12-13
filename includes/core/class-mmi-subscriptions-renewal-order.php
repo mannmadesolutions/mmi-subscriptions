@@ -24,6 +24,7 @@ class MMI_Subscriptions_Renewal_Order {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks renewal payment recording, failure handling, the no-cancel guard for renewal orders, and suppression of WC's stock emails for renewals. */
 	public static function init(): void {
 		// When any WC order payment completes, check if it's a renewal and fire the hook.
 		add_action( 'woocommerce_payment_complete', [ self::class, 'trigger_renewal_payment_complete' ], 10, 1 );
@@ -241,9 +242,8 @@ class MMI_Subscriptions_Renewal_Order {
 	 *
 	 * Each recorded payment advances next_payment by one billing period, so this
 	 * must never fire twice for the same order. A paid→paid move (the routine
-	 * Processing→Completed bulk edit) previously re-recorded the payment and
-	 * silently skipped a billing cycle each time — the cause of subscription
-	 * #175493 skipping June (2026-05-27) and jumping Sep→Nov (2026-08-22).
+	 * Processing→Completed bulk edit) is ignored: recording it again would
+	 * silently skip a billing cycle each time.
 	 * Mirrors WCS, which only records from woocommerce_valid_order_statuses_for_payment.
 	 *
 	 * @param  int    $order_id
@@ -302,8 +302,8 @@ class MMI_Subscriptions_Renewal_Order {
 	 * order — fire mmi_subscription_renewal_payment_failed, which sends the
 	 * customer the "payment failed, pay here" email.
 	 *
-	 * Previously nothing fired that hook, so a declined renewal left the
-	 * subscription on hold forever with nobody told.
+	 * Without it a declined renewal would leave the subscription on hold
+	 * forever with nobody told.
 	 *
 	 * @param  int    $order_id
 	 * @param  string $old_status

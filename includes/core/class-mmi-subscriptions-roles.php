@@ -20,6 +20,7 @@ class MMI_Subscriptions_Role_Manager {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the subscriber role update on every subscription status change. */
 	public static function init(): void {
 		// Fire after each MMI subscription status transition.
 		add_action( 'mmi_subscription_status_changed', [ self::class, 'handle_status_change' ], 10, 3 );

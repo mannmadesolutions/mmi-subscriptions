@@ -21,14 +21,17 @@ class MMI_Subscriptions_Bricks_Account_View_Subscription_Element extends \Bricks
 	public $icon            = 'ti-receipt';
 	public $panel_condition = [ [ 'templateType', '=', 'wc_account_mmi_view_subscription' ], [ 'wooPage', '=', 'myaccount' ] ];
 
+	/** Builder label, "Account - View subscription", matching Bricks' own account elements. */
 	public function get_label() {
 		return esc_html__( 'Account', 'bricks' ) . ' - ' . esc_html__( 'View subscription', 'mmi-subscriptions' );
 	}
 
+	/** Search keywords for the builder's element panel. */
 	public function get_keywords() {
 		return [ 'account', 'subscription', 'renewal', 'payment method', 'mmi', 'woocommerce' ];
 	}
 
+	/** One control group per section of the subscription page. */
 	public function set_control_groups() {
 		$groups = [
 			'title'         => esc_html__( 'Title', 'bricks' ),
@@ -43,6 +46,7 @@ class MMI_Subscriptions_Bricks_Account_View_Subscription_Element extends \Bricks
 		}
 	}
 
+	/** The preview subscription ID, then show/hide, text and style controls for each section. */
 	public function set_controls() {
 		$this->controls['previewSubscriptionId'] = [
 			'type'     => 'number',
@@ -219,10 +223,12 @@ class MMI_Subscriptions_Bricks_Account_View_Subscription_Element extends \Bricks
 		return ( $subscription && $user_id && (int) $subscription->get_customer_id() === $user_id ) ? $subscription : null;
 	}
 
+	/** Whether this is the builder or a template preview, where a preview subscription stands in for the customer's. */
 	private function is_preview(): bool {
 		return bricks_is_builder() || bricks_is_builder_call() || \Bricks\Helpers::is_bricks_template( get_the_ID() );
 	}
 
+	/** Renders the subscription page with this element's settings, or a placeholder / not-found notice when there is no subscription to show. */
 	public function render() {
 		$s            = $this->settings;
 		$subscription = $this->get_subscription();

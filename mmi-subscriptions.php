@@ -6,7 +6,7 @@
  *              Mirrors WooCommerce Subscriptions logic independently — no WCS required.
  *              Supports any WCS-compatible payment gateway, free trials, plan switching,
  *              and full customer self-service via My Account.
- * Version: 2.9.9
+ * Version: 2.9.10
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Author:      MannMade Solutions
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MMI_SUBSCRIPTIONS_VERSION',    '2.9.9' );
+define( 'MMI_SUBSCRIPTIONS_VERSION',    '2.9.10' );
 define( 'MMI_SUBSCRIPTIONS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MMI_SUBSCRIPTIONS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'MMI_SUBSCRIPTIONS_FILE',       __FILE__ );
@@ -49,7 +49,7 @@ require_once MMI_SUBSCRIPTIONS_PLUGIN_DIR . 'includes/mmi-shared/bootstrap.php';
 function mmi_subscriptions_autoload(): void {
 	$base = MMI_SUBSCRIPTIONS_PLUGIN_DIR . 'includes/';
 
-	// DB / legacy Stripe layer (kept for backward-compat with existing rows).
+	// The {prefix}mmi_subscriptions table of Stripe subscription rows, kept so existing rows stay intact.
 	require_once $base . 'class-subscription-db.php';
 
 	// ── Core engine ──────────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ register_activation_hook( __FILE__, static function (): void {
 		);
 	}
 
-	// Run legacy table creation.
+	// Create or update the {prefix}mmi_subscriptions table (Stripe subscription rows).
 	if ( class_exists( 'MMI_Subscription_DB' ) ) {
 		MMI_Subscription_DB::create_table();
 	}

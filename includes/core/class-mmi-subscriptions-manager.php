@@ -19,6 +19,7 @@ class MMI_Subscriptions_Manager {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks parent-order status changes, the scheduled subscription events, download permissions and the renewal payment pipeline. */
 	public static function init(): void {
 		// React to parent WC order status changes.
 		add_action( 'woocommerce_order_status_processing', [ self::class, 'activate_subscriptions_for_order' ], 10, 1 );
@@ -210,7 +211,7 @@ class MMI_Subscriptions_Manager {
 				$download_ids  = array_keys( $product->get_downloads() );
 				foreach ( $download_ids as $download_id ) {
 					global $wpdb;
-					$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WooCommerce has no API to zero downloads_remaining for one user's product download; the update is a prepared single-table write
 						$wpdb->prefix . 'woocommerce_downloadable_product_permissions',
 						[ 'downloads_remaining' => '0' ],
 						[

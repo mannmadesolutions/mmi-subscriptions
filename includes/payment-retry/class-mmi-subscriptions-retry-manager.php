@@ -28,6 +28,7 @@ class MMI_Subscriptions_Retry_Manager {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks failure detection on renewal orders and the scheduled retry event. */
 	public static function init(): void {
 		// Detect payment failure on renewal orders.
 		add_action( 'woocommerce_order_status_changed', [ self::class, 'maybe_schedule_retry' ], 10, 4 );

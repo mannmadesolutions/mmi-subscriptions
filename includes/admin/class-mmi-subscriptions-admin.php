@@ -19,6 +19,7 @@ class MMI_Subscriptions_Admin {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the admin menu, the bulk-action handler and the per-page screen option. */
 	public static function init(): void {
 		add_action( 'admin_menu',           [ self::class, 'register_menu' ] );
 		add_action( 'admin_init',           [ self::class, 'handle_bulk_action' ] );
@@ -27,6 +28,7 @@ class MMI_Subscriptions_Admin {
 
 	// ── Menu ──────────────────────────────────────────────────────────────────
 
+	/** Adds WooCommerce → Subscriptions and hooks its screen options, edit-form handler and assets to the page load. */
 	public static function register_menu(): void {
 		$hook = add_submenu_page(
 			'woocommerce',
@@ -42,6 +44,7 @@ class MMI_Subscriptions_Admin {
 		add_action( "load-{$hook}", [ self::class, 'enqueue_assets' ] );
 	}
 
+	/** Queues the list and edit screen's CSS and JS (runs on the page's load hook, so only there). */
 	public static function enqueue_assets(): void {
 		add_action( 'admin_enqueue_scripts', static function (): void {
 			wp_enqueue_style(
@@ -60,6 +63,7 @@ class MMI_Subscriptions_Admin {
 		} );
 	}
 
+	/** Adds the "Subscriptions per page" screen option (default 20). */
 	public static function add_screen_options(): void {
 		add_screen_option( 'per_page', [
 			'label'   => __( 'Subscriptions per page', 'mmi-subscriptions' ),
@@ -93,6 +97,7 @@ class MMI_Subscriptions_Admin {
 		return '';
 	}
 
+	/** Saves the per-page screen option as an integer; other options pass through unchanged. */
 	public static function set_screen_option( mixed $status, string $option, mixed $value ): mixed {
 		if ( 'mmi_subscriptions_per_page' === $option ) {
 			return (int) $value;
@@ -102,21 +107,25 @@ class MMI_Subscriptions_Admin {
 
 	// ── List screen ───────────────────────────────────────────────────────────
 
+	/**
+	 * Renders the Subscriptions screen: the single-subscription edit view when
+	 * ?subscription_id is set, otherwise the filtered, searched, sorted list.
+	 */
 	public static function render_list_page(): void {
 		if ( ! mmi_subscriptions_user_can() ) {
 			wp_die( esc_html__( 'You do not have permission to view subscriptions.', 'mmi-subscriptions' ), 403 );
 		}
 
 		// Single-subscription edit view.
-		if ( isset( $_GET['subscription_id'] ) && ! isset( $_GET['bulk_action'] ) ) { // phpcs:ignore
-			self::render_edit_page( absint( $_GET['subscription_id'] ) ); // phpcs:ignore
+		if ( isset( $_GET['subscription_id'] ) && ! isset( $_GET['bulk_action'] ) ) { // phpcs:ignore -- read-only routing on a capability-checked screen; nothing is saved
+			self::render_edit_page( absint( $_GET['subscription_id'] ) ); // phpcs:ignore -- read-only view; the ID is cast with absint()
 			return;
 		}
 
 		$per_page       = (int) get_user_meta( get_current_user_id(), 'mmi_subscriptions_per_page', true ) ?: 20;
-		$current_page   = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore
-		$status_filter  = sanitize_key( $_GET['status'] ?? 'any' ); // phpcs:ignore
-		$search         = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) ); // phpcs:ignore
+		$current_page   = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore -- read-only paging; cast with absint()
+		$status_filter  = sanitize_key( $_GET['status'] ?? 'any' ); // phpcs:ignore -- read-only filter; sanitize_key() and only matched against known statuses
+		$search         = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) ); // phpcs:ignore -- read-only search; unslashed and sanitized
 
 		$args  = [
 			'status' => 'any' === $status_filter ? array_keys( mmisub_get_subscription_statuses() ) : [ "wc-{$status_filter}" ],
@@ -138,9 +147,9 @@ class MMI_Subscriptions_Admin {
 		// sortable through wc_get_orders() for this order type, so a sorted
 		// view orders every matching ID by the value its column shows, then
 		// takes the page — the ID list is already fetched above for the count.
-		$sort_key = sanitize_key( $_GET['orderby'] ?? '' ); // phpcs:ignore
+		$sort_key = sanitize_key( $_GET['orderby'] ?? '' ); // phpcs:ignore -- read-only sort; sanitize_key() and used only as a SORT_COLUMNS key
 		if ( isset( self::SORT_COLUMNS[ $sort_key ] ) ) {
-			$desc   = 'desc' === sanitize_key( $_GET['order'] ?? '' ); // phpcs:ignore
+			$desc   = 'desc' === sanitize_key( $_GET['order'] ?? '' ); // phpcs:ignore -- read-only sort direction; only compared with "desc"
 			$values = [];
 			foreach ( $all_ids as $sub_id ) {
 				$sub = mmisub_get_subscription( $sub_id );
@@ -255,6 +264,7 @@ class MMI_Subscriptions_Admin {
 		<?php
 	}
 
+	/** Prints the All / per-status links above the list, marking the current one. */
 	private static function render_status_filters( array $statuses, string $current ): void {
 		echo '<ul class="subsubsub">';
 		$base = admin_url( 'admin.php?page=mmi-subscriptions' );
@@ -271,6 +281,7 @@ class MMI_Subscriptions_Admin {
 		echo '</ul>';
 	}
 
+	/** Prints one button per page (nothing for a single page), keeping the other query args. */
 	private static function render_pagination( int $current, int $total ): void {
 		if ( $total <= 1 ) {
 			return;
@@ -295,11 +306,11 @@ class MMI_Subscriptions_Admin {
 	 * Hooked to load-{page hook}.
 	 */
 	public static function handle_edit_actions(): void {
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || empty( $_POST['mmisub_action'] ) || empty( $_GET['subscription_id'] ) ) { // phpcs:ignore
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || empty( $_POST['mmisub_action'] ) || empty( $_GET['subscription_id'] ) ) { // phpcs:ignore -- presence checks only; check_admin_referer() runs before anything is read or saved
 			return;
 		}
 
-		$subscription_id = absint( $_GET['subscription_id'] ); // phpcs:ignore
+		$subscription_id = absint( $_GET['subscription_id'] ); // phpcs:ignore -- cast with absint(); the nonce is checked on the next line
 		check_admin_referer( "mmisub_edit_{$subscription_id}", '_mmisub_nonce' );
 		if ( ! mmi_subscriptions_user_can() ) {
 			mmisub_audit( 'subscription.admin_edit', [
@@ -315,7 +326,7 @@ class MMI_Subscriptions_Admin {
 			wp_die( esc_html__( 'Subscription not found.', 'mmi-subscriptions' ) );
 		}
 
-		$action     = sanitize_key( wp_unslash( $_POST['mmisub_action'] ) ); // phpcs:ignore
+		$action     = sanitize_key( wp_unslash( $_POST['mmisub_action'] ) ); // phpcs:ignore -- nonce checked above; sanitize_key() and matched against known actions
 		$old_status = $subscription->get_status();
 		$result     = match ( $action ) {
 			'status'          => self::action_update_status( $subscription ),
@@ -338,7 +349,7 @@ class MMI_Subscriptions_Admin {
 				$details['error'] = $result->get_error_code();
 			}
 			if ( 'note' === $action ) {
-				$details['customer_note'] = ! empty( $_POST['mmisub_note_customer'] ); // phpcs:ignore
+				$details['customer_note'] = ! empty( $_POST['mmisub_note_customer'] ); // phpcs:ignore -- nonce checked above; read only as a true/false flag
 			}
 			mmisub_audit( $audit_actions[ $action ], [
 				'object_type' => 'subscription',
@@ -360,8 +371,8 @@ class MMI_Subscriptions_Admin {
 	 * @return string|WP_Error  Success message or error.
 	 */
 	private static function action_update_status( MMI_Subscription $subscription ) {
-		$new_status = sanitize_key( wp_unslash( $_POST['mmisub_status'] ?? '' ) ); // phpcs:ignore
-		$note       = sanitize_textarea_field( wp_unslash( $_POST['mmisub_note'] ?? '' ) ); // phpcs:ignore
+		$new_status = sanitize_key( wp_unslash( $_POST['mmisub_status'] ?? '' ) ); // phpcs:ignore -- nonce checked in handle_edit_actions(); sanitize_key() and validated against known statuses below
+		$note       = sanitize_textarea_field( wp_unslash( $_POST['mmisub_note'] ?? '' ) ); // phpcs:ignore -- nonce checked in handle_edit_actions(); unslashed and sanitized
 
 		if ( ! array_key_exists( $new_status, mmisub_get_subscription_statuses() ) ) {
 			return new WP_Error( 'mmisub_bad_status', __( 'Invalid status.', 'mmi-subscriptions' ) );
@@ -411,7 +422,7 @@ class MMI_Subscriptions_Admin {
 			return new WP_Error( 'mmisub_ended', __( 'Ended subscriptions cannot be rescheduled.', 'mmi-subscriptions' ) );
 		}
 
-		$posted  = (array) wp_unslash( $_POST['mmisub_dates'] ?? [] ); // phpcs:ignore
+		$posted  = (array) wp_unslash( $_POST['mmisub_dates'] ?? [] ); // phpcs:ignore -- nonce checked in handle_edit_actions(); each value is sanitized and parsed as a date below
 		$labels  = MMI_Subscription_Meta_Boxes::date_labels();
 		$current = [];
 		$new     = [];
@@ -497,11 +508,11 @@ class MMI_Subscriptions_Admin {
 	 * @return string|WP_Error
 	 */
 	private static function action_add_note( MMI_Subscription $subscription ) {
-		$note = wp_kses_post( trim( wp_unslash( $_POST['mmisub_note'] ?? '' ) ) ); // phpcs:ignore
+		$note = wp_kses_post( trim( wp_unslash( $_POST['mmisub_note'] ?? '' ) ) ); // phpcs:ignore -- nonce checked in handle_edit_actions(); unslashed and filtered by wp_kses_post()
 		if ( '' === $note ) {
 			return new WP_Error( 'mmisub_empty_note', __( 'Note is empty.', 'mmi-subscriptions' ) );
 		}
-		$is_customer = ! empty( $_POST['mmisub_note_customer'] ); // phpcs:ignore
+		$is_customer = ! empty( $_POST['mmisub_note_customer'] ); // phpcs:ignore -- nonce checked in handle_edit_actions(); read only as a true/false flag
 		$subscription->add_order_note( $note, $is_customer ? 1 : 0, true );
 		return $is_customer
 			? __( 'Note added and sent to the customer.', 'mmi-subscriptions' )
@@ -558,18 +569,20 @@ class MMI_Subscriptions_Admin {
 		);
 	}
 
+	/** The admin URL of one subscription's edit view. */
 	private static function edit_url( int $subscription_id ): string {
 		return admin_url( 'admin.php?page=mmi-subscriptions&subscription_id=' . $subscription_id );
 	}
 
+	/** Renders one subscription's edit view: header, the result notice from the last action, and the meta boxes. */
 	private static function render_edit_page( int $subscription_id ): void {
 		$subscription = mmisub_get_subscription( $subscription_id );
 		if ( ! $subscription ) {
 			wp_die( esc_html__( 'Subscription not found.', 'mmi-subscriptions' ) );
 		}
 
-		$updated = isset( $_GET['mmisub_updated'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['mmisub_updated'] ) ) ) : ''; // phpcs:ignore
-		$error   = isset( $_GET['mmisub_error'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['mmisub_error'] ) ) ) : ''; // phpcs:ignore
+		$updated = isset( $_GET['mmisub_updated'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['mmisub_updated'] ) ) ) : ''; // phpcs:ignore -- display-only message from our own redirect; sanitized here and escaped on output
+		$error   = isset( $_GET['mmisub_error'] ) ? sanitize_text_field( rawurldecode( wp_unslash( $_GET['mmisub_error'] ) ) ) : ''; // phpcs:ignore -- display-only message from our own redirect; sanitized here and escaped on output
 		$user    = get_userdata( $subscription->get_customer_id() );
 		?>
 		<div class="wrap mmi-page mmisub-edit">
@@ -623,13 +636,17 @@ class MMI_Subscriptions_Admin {
 
 	// ── Bulk action handler ───────────────────────────────────────────────────
 
+	/**
+	 * Applies the list's bulk action (cancel, suspend, reactivate) through the
+	 * manager, so scheduled renewals follow the status. Runs on admin_init.
+	 */
 	public static function handle_bulk_action(): void {
-		if ( ! isset( $_POST['bulk_action'], $_POST['subscription_ids'], $_POST['_wpnonce_bulk'] ) ) { // phpcs:ignore
+		if ( ! isset( $_POST['bulk_action'], $_POST['subscription_ids'], $_POST['_wpnonce_bulk'] ) ) { // phpcs:ignore -- presence check only; the nonce is verified next
 			return;
 		}
 		// Nonce first (it is user-bound), so only a real form post by a logged-in
 		// user can reach the audited denial — no audit-table flooding.
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce_bulk'] ) ), 'mmi_sub_bulk_action' ) ) { // phpcs:ignore
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce_bulk'] ) ), 'mmi_sub_bulk_action' ) ) { // phpcs:ignore -- this is the nonce check; the value is unslashed and sanitized
 			return;
 		}
 		if ( ! mmi_subscriptions_user_can() ) {
@@ -637,8 +654,8 @@ class MMI_Subscriptions_Admin {
 			return;
 		}
 
-		$action = sanitize_key( wp_unslash( $_POST['bulk_action'] ) ); // phpcs:ignore
-		$ids    = array_map( 'absint', (array) $_POST['subscription_ids'] ); // phpcs:ignore
+		$action = sanitize_key( wp_unslash( $_POST['bulk_action'] ) ); // phpcs:ignore -- nonce verified above; sanitize_key() and allow-listed below
+		$ids    = array_map( 'absint', (array) $_POST['subscription_ids'] ); // phpcs:ignore -- nonce verified above; every ID is cast with absint()
 		if ( ! in_array( $action, [ 'cancel', 'on-hold', 'active' ], true ) ) {
 			return;
 		}
@@ -667,6 +684,7 @@ class MMI_Subscriptions_Admin {
 
 	// ── Helpers ───────────────────────────────────────────────────────────────
 
+	/** "Name (email)" for the customer, the billing email for a guest, or "#ID" when the user is gone. */
 	private static function get_customer_display( MMI_Subscription $subscription ): string {
 		$user_id = $subscription->get_customer_id();
 		if ( ! $user_id ) {
@@ -676,6 +694,7 @@ class MMI_Subscriptions_Admin {
 		return $user ? $user->display_name . ' (' . $user->user_email . ')' : '#' . $user_id;
 	}
 
+	/** A timestamp in the store's date format, or "N/A" for 0. */
 	private static function format_date( int $timestamp ): string {
 		if ( ! $timestamp ) {
 			return __( 'N/A', 'mmi-subscriptions' );

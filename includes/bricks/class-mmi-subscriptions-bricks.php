@@ -56,6 +56,7 @@ class MMI_Subscriptions_Bricks {
 	/** Dynamic tag (without braces): number of the subscription being viewed. */
 	const TAG_ID = 'mmi_subscription_id';
 
+	/** Hooks element registration, template-cache flushing, the custom template types' Bricks integration and the {mmi_subscription_id} tag. */
 	public static function init(): void {
 		// Bricks registers its own elements on 'init' priority 10.
 		add_action( 'init', [ self::class, 'register_elements' ], 11 );
@@ -80,6 +81,7 @@ class MMI_Subscriptions_Bricks {
 		add_filter( 'bricks/frontend/render_data', [ self::class, 'render_content' ], 20, 2 );
 	}
 
+	/** Adds {mmi_subscription_id} to the builder's dynamic tag list. */
 	public static function register_tags( $tags ) {
 		$tags[] = [
 			'name'  => '{' . self::TAG_ID . '}',
@@ -107,6 +109,7 @@ class MMI_Subscriptions_Bricks {
 		return ( $subscription && $user_id && (int) $subscription->get_customer_id() === $user_id ) ? (int) $subscription->get_id() : 0;
 	}
 
+	/** Renders {mmi_subscription_id} as the viewed subscription's number ('' when there is none); other tags pass through. */
 	public static function render_tag( $tag, $post, $context = 'text' ) {
 		if ( ! is_string( $tag ) || trim( $tag, '{} ' ) !== self::TAG_ID ) {
 			return $tag;
@@ -115,6 +118,7 @@ class MMI_Subscriptions_Bricks {
 		return $id ? (string) $id : '';
 	}
 
+	/** Replaces {mmi_subscription_id} inside text content with the viewed subscription's number. */
 	public static function render_content( $content, $post, $context = 'text' ) {
 		$tag = '{' . self::TAG_ID . '}';
 		if ( ! is_string( $content ) || strpos( $content, $tag ) === false ) {
@@ -133,6 +137,7 @@ class MMI_Subscriptions_Bricks {
 		];
 	}
 
+	/** Registers the two account elements, when Bricks and its Woo element base are loaded. */
 	public static function register_elements(): void {
 		if ( ! class_exists( '\Bricks\Elements' ) || ! class_exists( '\Bricks\Woo_Element' ) ) {
 			return;
@@ -167,6 +172,7 @@ class MMI_Subscriptions_Bricks {
 		return (int) apply_filters( 'mmi_subscriptions_bricks_template_id', (int) $cached, $type );
 	}
 
+	/** Clears the cached template IDs of both types, so a published, edited or deleted template takes effect at once. */
 	public static function flush_template_cache(): void {
 		foreach ( array_keys( self::types() ) as $type ) {
 			delete_transient( self::TEMPLATE_CACHE_PREFIX . $type );

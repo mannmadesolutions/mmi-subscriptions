@@ -283,9 +283,9 @@ class MMI_Subscription extends WC_Order {
 		}
 		$this->save();
 
-		// Contract: ( MMI_Subscription, WC_Order ). This previously passed the
-		// transaction ID string, which fatal'd both WC_Order-typed license listeners
-		// after the gateway had already charged (2026-09-23, renewal #193701).
+		// Contract: ( MMI_Subscription, WC_Order ). Listeners type the second
+		// argument as WC_Order (the license listeners do), so a transaction ID string
+		// here would fatal them after the gateway has already charged.
 		if ( ! $renewal_order ) {
 			$renewals      = $this->get_renewal_orders();
 			$renewal_order = $renewals ? reset( $renewals ) : null;

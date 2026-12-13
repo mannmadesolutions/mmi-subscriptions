@@ -28,6 +28,7 @@ class MMI_Subscriptions_Early_Renewal {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the "Renew Early" My Account action and its handler. */
 	public static function init(): void {
 		// Add "Renew Early" to My Account allowed actions.
 		add_filter( 'mmi_subscription_my_account_actions', [ self::class, 'add_early_renewal_action' ], 10, 2 );
@@ -38,8 +39,8 @@ class MMI_Subscriptions_Early_Renewal {
 		// No payment-complete hook of our own: an early renewal order is a regular
 		// renewal order (_mmi_subscription_renewal), so MMI_Subscriptions_Renewal_Order::
 		// maybe_record_subscription_payment() already advances next_payment exactly once.
-		// A separate advance here (formerly on both payment_complete AND status_processing)
-		// skipped up to 3 billing cycles per early renewal.
+		// A separate advance here would move next_payment again and skip billing
+		// cycles on every early renewal.
 	}
 
 	// ── My Account integration ─────────────────────────────────────────────────

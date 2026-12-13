@@ -41,6 +41,7 @@ class MMI_Subscription_Scheduler {
 		'renewal_reminder'    => self::HOOK_RENEWAL_REMINDER,
 	];
 
+	/** The shared scheduler instance, created on first use. */
 	public static function instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -48,6 +49,7 @@ class MMI_Subscription_Scheduler {
 		return self::$instance;
 	}
 
+	/** Private: use instance(). */
 	private function __construct() {}
 
 	// ── Public API ────────────────────────────────────────────────────────────

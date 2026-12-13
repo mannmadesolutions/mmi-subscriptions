@@ -26,6 +26,7 @@ abstract class MMI_Email_Base extends WC_Email {
 	/** @var WC_Order */
 	public $order;
 
+	/** Adds the shared placeholders ({subscription_id}, {order_id}, {order_date}, {customer_name}) to any the subclass set, then sets up WC_Email. */
 	public function __construct() {
 		$this->placeholders = array_merge(
 			[
@@ -62,12 +63,14 @@ abstract class MMI_Email_Base extends WC_Email {
 		$this->recipient = $subscription->get_billing_email();
 	}
 
+	/** The HTML body, captured from render_content(). */
 	public function get_content_html(): string {
 		ob_start();
 		$this->render_content();
 		return ob_get_clean();
 	}
 
+	/** The plain-text body, captured from render_content( true ). */
 	public function get_content_plain(): string {
 		ob_start();
 		$this->render_content( true );
@@ -84,6 +87,7 @@ abstract class MMI_Email_Base extends WC_Email {
 
 class MMI_Email_New_Subscription extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it on mmi_subscription_created. */
 	public function __construct() {
 		$this->id             = 'mmi_new_subscription';
 		$this->title          = __( 'New Subscription', 'mmi-subscriptions' );
@@ -110,6 +114,7 @@ class MMI_Email_New_Subscription extends MMI_Email_Base {
 		}
 	}
 
+	/** Greets the customer and states the recurring amount and billing period. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 		$heading      = $this->get_heading();
@@ -140,6 +145,7 @@ class MMI_Email_New_Subscription extends MMI_Email_Base {
 
 class MMI_Email_Subscription_Renewal extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it on mmi_subscription_payment_complete. */
 	public function __construct() {
 		$this->id             = 'mmi_subscription_renewal';
 		$this->title          = __( 'Subscription Renewal', 'mmi-subscriptions' );
@@ -174,6 +180,7 @@ class MMI_Email_Subscription_Renewal extends MMI_Email_Base {
 		}
 	}
 
+	/** Confirms the renewal, with the amount and order number when the renewal order is known, and the next renewal date. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 		$renewal      = $this->order;
@@ -214,6 +221,7 @@ class MMI_Email_Subscription_Renewal extends MMI_Email_Base {
 
 class MMI_Email_Subscription_Renewal_Reminder extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it on mmi_subscription_before_renewal. */
 	public function __construct() {
 		$this->id             = 'mmi_subscription_renewal_reminder';
 		$this->title          = __( 'Subscription Renewal Reminder', 'mmi-subscriptions' );
@@ -238,6 +246,7 @@ class MMI_Email_Subscription_Renewal_Reminder extends MMI_Email_Base {
 		}
 	}
 
+	/** Tells the customer the renewal date and the amount that will be charged. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 		$next         = $subscription->get_date( 'next_payment' );
@@ -264,6 +273,7 @@ class MMI_Email_Subscription_Renewal_Reminder extends MMI_Email_Base {
 
 class MMI_Email_Subscription_Cancelled extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it when a subscription moves to cancelled. */
 	public function __construct() {
 		$this->id             = 'mmi_subscription_cancelled';
 		$this->title          = __( 'Subscription Cancelled', 'mmi-subscriptions' );
@@ -288,6 +298,7 @@ class MMI_Email_Subscription_Cancelled extends MMI_Email_Base {
 		}
 	}
 
+	/** Tells the customer the subscription is cancelled. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 
@@ -312,6 +323,7 @@ class MMI_Email_Subscription_Cancelled extends MMI_Email_Base {
 
 class MMI_Email_Subscription_Payment_Failed extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it on mmi_subscription_renewal_payment_failed. */
 	public function __construct() {
 		$this->id             = 'mmi_subscription_payment_failed';
 		$this->title          = __( 'Subscription Renewal Payment Failed', 'mmi-subscriptions' );
@@ -339,6 +351,7 @@ class MMI_Email_Subscription_Payment_Failed extends MMI_Email_Base {
 		}
 	}
 
+	/** The shared pay-now body; the follow-up line says whether a retry is coming or the subscription is on hold. */
 	protected function render_content( bool $plain = false ): void {
 		self::render_payment_request(
 			$this->subscription,
@@ -411,11 +424,12 @@ class MMI_Email_Subscription_Payment_Failed extends MMI_Email_Base {
  * Sent to the customer when a renewal order is generated for a subscription
  * that renews manually (no saved payment method, auto-renew turned off, or
  * automatic payments disabled store-wide). Mirrors WCS customer-renewal-invoice.
- * Previously mmi_generated_manual_renewal_order had no listener, so manual
- * renewals were never billed.
+ * It is the listener for mmi_generated_manual_renewal_order: without it a
+ * manual renewal order is created but the customer is never asked to pay.
  */
 class MMI_Email_Customer_Renewal_Invoice extends MMI_Email_Base {
 
+	/** Sets the email's texts and sends it on mmi_generated_manual_renewal_order. */
 	public function __construct() {
 		$this->id             = 'mmi_customer_renewal_invoice';
 		$this->title          = __( 'Subscription Renewal Invoice', 'mmi-subscriptions' );
@@ -441,6 +455,7 @@ class MMI_Email_Customer_Renewal_Invoice extends MMI_Email_Base {
 		}
 	}
 
+	/** The shared pay-now body, saying the subscription goes on hold until it is paid. */
 	protected function render_content( bool $plain = false ): void {
 		MMI_Email_Subscription_Payment_Failed::render_payment_request(
 			$this->subscription,
@@ -467,6 +482,7 @@ class MMI_Email_Customer_Payment_Retry extends MMI_Email_Base {
 	/** @var WC_Order */
 	public $renewal_order;
 
+	/** Sets the email's texts. It hooks no action: the payment-retry code calls trigger() when it schedules a retry. */
 	public function __construct() {
 		$this->id             = 'mmi_customer_payment_retry';
 		$this->title          = __( 'Customer Renewal Retry Notice', 'mmi-subscriptions' );
@@ -493,6 +509,7 @@ class MMI_Email_Customer_Payment_Retry extends MMI_Email_Base {
 		}
 	}
 
+	/** Tells the customer the payment is being retried, the amount due, and links to their subscriptions to update the card. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 		$order        = $this->renewal_order;
@@ -545,6 +562,7 @@ class MMI_Email_Admin_Payment_Retry extends MMI_Email_Base {
 	/** @var WC_Order */
 	public $renewal_order;
 
+	/** Sets the email's texts. It hooks no action: the payment-retry code calls trigger() when it schedules a retry. */
 	public function __construct() {
 		$this->id             = 'mmi_admin_payment_retry';
 		$this->title          = __( 'Admin Renewal Retry Notice', 'mmi-subscriptions' );
@@ -571,6 +589,7 @@ class MMI_Email_Admin_Payment_Retry extends MMI_Email_Base {
 		$this->send( $this->recipient, $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
 	}
 
+	/** Tells the admin a retry is scheduled, for which customer, with a link to the renewal order. */
 	protected function render_content( bool $plain = false ): void {
 		$subscription = $this->subscription;
 		$order        = $this->renewal_order;

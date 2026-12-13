@@ -17,6 +17,7 @@ class MMI_Subscriptions_Cart {
 
 	// ── Bootstrap ─────────────────────────────────────────────────────────────
 
+	/** Hooks the cart and checkout changes for subscriptions: forced registration, recurring prices and totals, line terms and the order button text. */
 	public static function init(): void {
 		// Force registration for subscription checkouts.
 		add_filter( 'woocommerce_checkout_registration_required', [ self::class, 'require_registration' ] );

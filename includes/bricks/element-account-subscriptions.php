@@ -21,20 +21,24 @@ class MMI_Subscriptions_Bricks_Account_Subscriptions_Element extends \Bricks\Woo
 	public $icon            = 'ti-reload';
 	public $panel_condition = [ [ 'templateType', '=', 'wc_account_mmi_subscriptions' ], [ 'wooPage', '=', 'myaccount' ] ];
 
+	/** Builder label, "Account - Subscriptions", matching Bricks' own account elements. */
 	public function get_label() {
 		return esc_html__( 'Account', 'bricks' ) . ' - ' . esc_html__( 'Subscriptions', 'mmi-subscriptions' );
 	}
 
+	/** Search keywords for the builder's element panel. */
 	public function get_keywords() {
 		return [ 'account', 'subscription', 'subscriptions', 'renewal', 'mmi', 'woocommerce' ];
 	}
 
+	/** Content, Table and Empty state control groups. */
 	public function set_control_groups() {
 		$this->control_groups['content'] = [ 'title' => esc_html__( 'Content', 'bricks' ) ];
 		$this->control_groups['table']   = [ 'title' => esc_html__( 'Table', 'bricks' ) ];
 		$this->control_groups['empty']   = [ 'title' => esc_html__( 'Empty state', 'mmi-subscriptions' ) ];
 	}
 
+	/** Title and empty-state text controls, plus table and empty-state style controls. */
 	public function set_controls() {
 		$d     = MMI_Subscriptions_My_Account::markup_defaults();
 		$table = '.woocommerce-orders-table';
@@ -117,6 +121,7 @@ class MMI_Subscriptions_Bricks_Account_Subscriptions_Element extends \Bricks\Woo
 		);
 	}
 
+	/** Renders the logged-in customer's subscriptions list with this element's texts (a placeholder in the builder when logged out). */
 	public function render() {
 		$s = $this->settings;
 
