@@ -1,3 +1,4 @@
 lint pass ship 2 files
 audit pass ship 2 files
 site-rules skip no gate in this repo
+page pass 8 features, 4 screenshots
