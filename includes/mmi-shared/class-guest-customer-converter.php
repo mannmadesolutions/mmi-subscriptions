@@ -31,10 +31,9 @@ if ( ! class_exists( 'MMI_Guest_Customer_Converter', false ) ) {
 		const EMAIL_LOCKED_META_KEY = '_mmi_billing_email_locked';
 
 		/**
-		 * Marketplace relay/buyer-privacy address pattern. Reverb's own relay
-		 * domain plus the two generic patterns already in use — see this
-		 * file's own docblock for where they were duplicated before this
-		 * class existed to own them.
+		 * Marketplace relay/buyer-privacy address pattern: Reverb's own relay
+		 * domain plus generic "relay." and "proxy." hosts. This class is the
+		 * one owner of the pattern; callers use looks_like_relay_email().
 		 */
 		const RELAY_EMAIL_PATTERN = '/@(private-relay\.reverb\.com|relay\.|proxy\.)/i';
 

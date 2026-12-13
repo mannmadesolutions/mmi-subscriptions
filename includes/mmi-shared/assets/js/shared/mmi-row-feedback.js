@@ -28,6 +28,7 @@
 	const TIMING = { settleMs: 1400, leaveMs: 300, messageMs: 6000 };
 	const TYPES = [ 'success', 'info', 'warning', 'error' ];
 
+	/** Dims and locks the row (aria-busy) while its request runs; on = false releases it. */
 	function busy( tr, on ) {
 		if ( tr ) {
 			tr.classList.toggle( CLASSES.busy, !! on );
@@ -35,6 +36,10 @@
 		}
 	}
 
+	/**
+	 * A small message inside the cell, replacing any earlier one; returns the element. Non-error messages clear after
+	 * TIMING.messageMs unless opts.ms says otherwise (0 = stays).
+	 */
 	function message( cell, text, type = 'error', opts = {} ) {
 		if ( ! cell ) {
 			return null;
@@ -52,6 +57,7 @@
 		return el;
 	}
 
+	/** Fades the row out and removes it; resolves once it's gone. */
 	function leave( tr ) {
 		return new Promise( ( resolve ) => {
 			if ( ! tr || ! tr.isConnected ) {
@@ -66,6 +72,7 @@
 		} );
 	}
 
+	/** Shows the row's outcome in cell (default: its last cell), then, unless leave is false, fades the row out after delayMs. */
 	function settle( tr, { text = '', type = 'success', cell = null, leave: go = true, delayMs = TIMING.settleMs } = {} ) {
 		if ( ! tr ) {
 			return Promise.resolve();

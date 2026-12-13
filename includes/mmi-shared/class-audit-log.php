@@ -172,7 +172,7 @@ class MMI_Audit_Log {
 		$checked = 0;
 
 		do {
-			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT %d", $last_id, $batch ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE id > %d ORDER BY id ASC LIMIT %d", $last_id, $batch ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is this class's own prefixed table name; the id and batch size are bound
 			foreach ( $rows as $row ) {
 				// The oldest surviving row anchors the chain (older rows may be pruned).
 				if ( $prev !== null && ! hash_equals( $prev, (string) $row['prev_hash'] ) ) {
@@ -244,7 +244,7 @@ class MMI_Audit_Log {
 		}
 		$table   = self::table();
 		$cutoff  = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
-		$deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s LIMIT 5000", $cutoff ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s LIMIT 5000", $cutoff ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is this class's own prefixed table name; the cutoff is bound
 		if ( $deleted > 0 ) {
 			self::record( 'mmi-shared', 'audit.prune', array( 'details' => array( 'deleted' => $deleted, 'retention_days' => $days ) ) );
 		}
@@ -252,6 +252,7 @@ class MMI_Audit_Log {
 
 	/* ── Hooks (registered once from bootstrap.php) ─────────────────── */
 
+	/** Hooks the daily prune, the viewer menu, the CSV export, the core login/role/plugin events and the `wp mmi-audit` command. */
 	public static function register_hooks(): void {
 		add_action( self::PRUNE_HOOK, array( __CLASS__, 'prune' ) );
 		add_action( 'init', array( __CLASS__, 'schedule_prune' ) );
@@ -270,16 +271,19 @@ class MMI_Audit_Log {
 		}
 	}
 
+	/** Schedules the daily prune when it isn't scheduled yet (on init). */
 	public static function schedule_prune(): void {
 		if ( ! wp_next_scheduled( self::PRUNE_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::PRUNE_HOOK );
 		}
 	}
 
+	/** wp_login: records a successful login. */
 	public static function on_login( $user_login, $user = null ): void {
 		self::record( 'wordpress', 'auth.login', array( 'object_type' => 'user', 'object_id' => $user instanceof WP_User ? $user->ID : '', 'details' => array( 'login' => (string) $user_login ) ) );
 	}
 
+	/** wp_login_failed: records a failed login, at most 20 per IP per hour. */
 	public static function on_login_failed( $username ): void {
 		// A brute-force run must not flood the table: at most 20 rows per IP per hour.
 		$key   = 'mmi_audit_lf_' . md5( self::client_ip() );
@@ -291,24 +295,29 @@ class MMI_Audit_Log {
 		self::record( 'wordpress', 'auth.login_failed', array( 'outcome' => 'failure', 'details' => array( 'login' => substr( (string) $username, 0, 60 ) ) ) );
 	}
 
+	/** set_user_role: records a user's new role and the roles it replaced. */
 	public static function on_role_change( $user_id, $role, $old_roles ): void {
 		self::record( 'wordpress', 'user.role_change', array( 'object_type' => 'user', 'object_id' => (int) $user_id, 'details' => array( 'role' => (string) $role, 'old_roles' => array_values( (array) $old_roles ) ) ) );
 	}
 
+	/** activated_plugin: records the activation. */
 	public static function on_plugin_toggle_on( $plugin ): void {
 		self::record( 'wordpress', 'plugin.activate', array( 'object_type' => 'plugin', 'object_id' => (string) $plugin ) );
 	}
 
+	/** deactivated_plugin: records the deactivation. */
 	public static function on_plugin_toggle_off( $plugin ): void {
 		self::record( 'wordpress', 'plugin.deactivate', array( 'object_type' => 'plugin', 'object_id' => (string) $plugin ) );
 	}
 
 	/* ── Viewer ─────────────────────────────────────────────────────── */
 
+	/** Capability needed to view and export the log (filter mmi_audit_log_view_capability, default manage_options). */
 	private static function view_cap(): string {
 		return (string) apply_filters( 'mmi_audit_log_view_capability', 'manage_options' );
 	}
 
+	/** Adds the Audit Log page under the MannMade menu when it exists, else under Tools. */
 	public static function add_menu(): void {
 		$cap = self::view_cap();
 		if ( ! current_user_can( $cap ) ) {
@@ -329,6 +338,7 @@ class MMI_Audit_Log {
 		return $args;
 	}
 
+	/** The viewer's filters from the query string, sanitized; dates kept only when YYYY-MM-DD. */
 	private static function request_filters(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only filters.
 		$f = array();
@@ -345,6 +355,7 @@ class MMI_Audit_Log {
 		return $f;
 	}
 
+	/** The Audit Log screen: filters, chain verification, CSV export link and the paged, sortable events table. */
 	public static function render_page(): void {
 		if ( ! current_user_can( self::view_cap() ) ) {
 			wp_die( esc_html__( 'Insufficient permissions.', 'mmi-shared' ), 403 );
@@ -467,6 +478,7 @@ class MMI_Audit_Log {
 		echo '</div></div></div>';
 	}
 
+	/** admin-post: streams the filtered rows as CSV (formula-injection safe) after a capability and nonce check, and records the export. */
 	public static function handle_export(): void {
 		if ( ! current_user_can( self::view_cap() ) ) {
 			self::denied( 'mmi-shared', 'audit.export' );
@@ -522,6 +534,7 @@ class MMI_Audit_Log {
 
 	/* ── Internals ──────────────────────────────────────────────────── */
 
+	/** The audit table name, creating the table on first use in a request when it is missing. */
 	private static function table(): string {
 		global $wpdb;
 		$table = $wpdb->prefix . 'mmi_audit_log';
@@ -532,6 +545,7 @@ class MMI_Audit_Log {
 		return $table;
 	}
 
+	/** Creates the audit table with dbDelta() when SHOW TABLES doesn't find it. */
 	private static function maybe_create_table( string $table ): void {
 		global $wpdb;
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ) {
@@ -567,6 +581,7 @@ class MMI_Audit_Log {
 		}
 	}
 
+	/** sha256 of the previous row's hash and this row's fields, joined with \x1f: the link in the chain. */
 	private static function hash_row( array $row, string $prev ): string {
 		$fields = array( 'created_at', 'user_id', 'user_login', 'ip', 'plugin', 'action', 'object_type', 'object_id', 'outcome', 'details', 'request' );
 		$parts  = array( $prev );
@@ -614,10 +629,11 @@ class MMI_Audit_Log {
 		}
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $_SERVER['REQUEST_METHOD'] ) ) : '';
 		$path   = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH ) : '';
-		$ajax   = ( wp_doing_ajax() && isset( $_REQUEST['action'] ) ) ? ' action=' . sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$ajax   = ( wp_doing_ajax() && isset( $_REQUEST['action'] ) ) ? ' action=' . sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- only names the AJAX action in the audit row, sanitized; nothing acts on it
 		return substr( trim( $method . ' ' . $path . $ajax ), 0, 255 );
 	}
 
+	/** Details as redacted JSON; over MAX_DETAILS bytes, only their top-level keys and size are kept. */
 	private static function encode_details( $details ): string {
 		if ( ! is_array( $details ) ) {
 			$details = array( 'value' => $details );
@@ -632,6 +648,7 @@ class MMI_Audit_Log {
 		return (string) $json;
 	}
 
+	/** Replaces values under secret-named keys, and values shaped like a credential, at up to 5 levels deep; objects become their class name. */
 	private static function redact( array $data, int $depth = 0 ): array {
 		foreach ( $data as $key => $value ) {
 			if ( is_string( $key ) && preg_match( self::REDACT_PATTERN, $key ) ) {

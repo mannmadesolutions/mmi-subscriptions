@@ -51,6 +51,7 @@ class MMI_License_Client {
 
     private static ?self $instance = null;
 
+    /** The one client per request. */
     public static function instance(): self {
         if ( null === self::$instance ) {
             self::$instance = new self();
@@ -58,6 +59,7 @@ class MMI_License_Client {
         return self::$instance;
     }
 
+    /** Private: use instance(). */
     private function __construct() {}
 
     /* ── Public API ─────────────────────────────────────────────────────── */
@@ -100,7 +102,7 @@ class MMI_License_Client {
     }
 
     /**
-     * Validate (check-in) a previously activated license.
+     * Validate (check-in) an already activated license.
      *
      * POSTs to /wp-json/mmi/license/validate.
      * On network failure increments the failure counter and returns
@@ -387,12 +389,9 @@ class MMI_License_Client {
         MMI_Settings::set( $settings_key, array_merge( $existing, [
             'key'             => $license_key,
             'type'            => $response['license_type'] ?? ( $existing['type'] ?? '' ),
-            // Every prior caller of persist() only ever passed a valid:true
-            // response, so hardcoding 'active' here was harmless — until
-            // start_automatic_trial() started persisting an expired-trial
-            // (valid:false) check-in too, so it can no longer be hardcoded.
-            // $response['status'] carries the server's real status
-            // ('active'/'expired'/etc.) whenever present.
+            // The server's real status ('active'/'expired'/etc.) when present:
+            // start_automatic_trial() persists expired-trial (valid:false)
+            // check-ins too, so this can't assume 'active'.
             'status'          => $response['status'] ?? 'active',
             'domain'          => $domain,
             'activated_at'    => $existing['activated_at'] ?? current_time( 'mysql' ),
@@ -566,12 +565,14 @@ class MMI_License_Client {
         ];
     }
 
+    /** Count one more failed check-in for $plugin_slug (kept 30 days). */
     private function increment_failures( string $plugin_slug ): void {
         $key   = self::FAILURE_TRANSIENT . $plugin_slug;
         $count = (int) get_transient( $key );
         set_transient( $key, $count + 1, 30 * DAY_IN_SECONDS );
     }
 
+    /** Clear $plugin_slug's failed check-in count after a good response. */
     private function reset_failures( string $plugin_slug ): void {
         delete_transient( self::FAILURE_TRANSIENT . $plugin_slug );
     }

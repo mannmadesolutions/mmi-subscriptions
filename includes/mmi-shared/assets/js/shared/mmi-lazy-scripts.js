@@ -73,6 +73,7 @@
         return !el.classList.contains(COLLAPSED_CLASS) && el.getClientRects().length > 0;
     }
 
+    /** Loads handle once any section matching selectors is open, now or when it next opens (class/style change). */
     function watchSections(handle, selectors) {
         selectors.forEach(function (selector) {
             document.querySelectorAll(selector).forEach(function (el) {
@@ -91,6 +92,7 @@
         });
     }
 
+    /** Holds a click on selectors until handle has loaded, then replays it so the script's own handler gets it. */
     function watchClicks(handle, selectors) {
         if (!selectors.length) {
             return;
@@ -121,6 +123,7 @@
         }, true);
     }
 
+    /** Sets up every configured script: eager ones load now, the rest wait for their sections or clicks. */
     function init() {
         Object.keys(CONFIG).forEach(function (handle) {
             const entry = CONFIG[handle];

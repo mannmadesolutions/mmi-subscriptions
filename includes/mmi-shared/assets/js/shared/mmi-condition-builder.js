@@ -139,6 +139,7 @@
     const inFlight     = {};
     let activeRequests = 0;
 
+    /** Starts queued requests until MAX_CONCURRENT_REQUESTS are in flight. */
     function pumpQueue() {
         while (activeRequests < MAX_CONCURRENT_REQUESTS && requestQueue.length) {
             requestQueue.shift()();
@@ -166,6 +167,7 @@
         return inFlight[key];
     }
 
+    /** Escapes text for HTML, through the shared MMIEscapeHtml when it is loaded. */
     function escHtml(str) {
         return window.MMIEscapeHtml ? window.MMIEscapeHtml(str)
             : String(str == null ? '' : str).replace(/[&<>"']/g, function(c) {
@@ -176,6 +178,7 @@
     // WordPress stores a term name's "&" as "&amp;". Decoded for display
     // only; the value stays as stored, which is what the evaluator matches.
     const entityDecoder = document.createElement('textarea');
+    /** Decodes HTML entities in a term name for display. */
     function decodeEntities(str) {
         entityDecoder.innerHTML = String(str == null ? '' : str);
         return entityDecoder.value;
@@ -183,6 +186,7 @@
 
     /* ── Endpoints ───────────────────────────────────────────────────────── */
 
+    /** The page-wide config localized by the consuming plugin (window.mmiConditionBuilder), or {}. */
     function globalConfig() {
         return window.mmiConditionBuilder || {};
     }
@@ -205,6 +209,7 @@
         };
     }
 
+    /** The Field select's empty-option text for a source. */
     function fieldPlaceholder(source) {
         if (!source) return 'What to check…';
         if (source === TAXONOMY_SOURCE) return 'Taxonomy…';
@@ -212,10 +217,12 @@
         return 'Feed field…';
     }
 
+    /** The .mmi-cb builder root containing $el. */
     function rootOf($el) {
         return $el.closest(SELECTORS.ROOT);
     }
 
+    /** Fires the bubbling mmi:conditions-change event from $el. */
     function notifyChange($el) {
         $el.trigger(CHANGE_EVENT);
     }
@@ -224,6 +231,7 @@
 
     const sourceFieldsCache = {};
 
+    /** The row's Source <option> for a source value (empty jQuery set when this builder doesn't offer it). */
     function sourceOption($condRow, source) {
         return $condRow.find(SELECTORS.COND_SOURCE_SEL + ' option').filter(function() {
             return this.value === source;
@@ -243,6 +251,7 @@
             .toggleClass('info', origin === ORIGIN.SOURCE);
     }
 
+    /** Marks a row ready and sets up its cascade: picks the saved source, then loads its fields (and with them the saved field, operator and value). With no source, Field, Operator and Value stay disabled. */
     function initConditionCascade($condRow, savedSource, savedField, savedOperator, savedValue) {
         $condRow.attr(CSS.READY_ATTR, '1');
         const $sourceSel   = $condRow.find(SELECTORS.COND_SOURCE_SEL);
@@ -267,6 +276,7 @@
         loadCascadeFields($condRow, source, savedField, savedOperator, savedValue);
     }
 
+    /** Fills the row's Field select for a source, from the option's own data-cb-fields, the page cache or the fields endpoint, keeping the field already picked or saved even when the list doesn't offer it. Once a field is picked, enables Operator and Value. */
     function loadCascadeFields($condRow, source, savedField, savedOperator, savedValue) {
         const $fieldSel    = $condRow.find(SELECTORS.COND_FIELD_SEL);
         const $operatorSel = $condRow.find(SELECTORS.COND_OPERATOR_SEL);
@@ -391,6 +401,7 @@
             .prop('disabled', $valueInput.prop('disabled')).removeClass(CSS.HIDDEN);
     }
 
+    /** Shows the value control the row's operator needs: none, the pattern picker, the value picker, the checklist, or the plain text input (a delimiter-joined list for a supplier feed's "is any of"). */
     function updateValueVisibility($condRow) {
         syncOperatorOptions($condRow);
         const op          = $condRow.find(SELECTORS.COND_OPERATOR_SEL).val() || '';
@@ -454,25 +465,30 @@
 
     const conditionFieldValuesCache = {};
 
+    /** The non-empty, trimmed items of a delimiter-joined list value. */
     function splitListValue(str) {
         return String(str || '').split(LIST_VALUE_DELIMITER)
             .map(function(v) { return v.trim(); })
             .filter(function(v) { return v !== ''; });
     }
 
+    /** Joins checklist values into the stored list value. */
     function joinListValue(values) {
         return values.join(LIST_VALUE_DELIMITER);
     }
 
+    /** Closes the row's checklist dropdown panel. */
     function closeChecklist($condRow) {
         $condRow.find(SELECTORS.COND_VALUE_CHECKLIST_PANEL).addClass(CSS.HIDDEN);
     }
 
+    /** Sets the checklist button's text to the number of values picked. */
     function syncChecklistLabel($condRow) {
         const n = splitListValue($condRow.find(SELECTORS.COND_VALUE_SEL).val()).length;
         $condRow.find(SELECTORS.COND_VALUE_CHECKLIST_LABEL).text(n > 0 ? (n + ' selected') : 'Select values…');
     }
 
+    /** Draws the checklist's options, ticking the values already in the text input (case-insensitive). */
     function renderChecklistOptions($condRow, items) {
         const $options = $condRow.find(SELECTORS.COND_VALUE_CHECKLIST_OPTIONS);
         const selected = splitListValue($condRow.find(SELECTORS.COND_VALUE_SEL).val())
@@ -563,6 +579,7 @@
         }
     }
 
+    /** Swaps the text input for a select of the field's real values (equals/not equals on a WP/WC field). A current value not in the list stays as an option; an unbounded or empty set keeps the text input. */
     function loadValuePicker($condRow, source, field) {
         const $valueInput = $condRow.find(SELECTORS.COND_VALUE_SEL);
         const $select     = $condRow.find(SELECTORS.COND_VALUE_SELECT);
@@ -591,6 +608,7 @@
         });
     }
 
+    /** Swaps the text input for a checklist of the field's real values ("is any of"/"is none of" on a WP/WC field); an unbounded or empty set keeps the delimiter-joined text input. */
     function loadFieldValuesForChecklist($condRow, source, field) {
         const $valueInput = $condRow.find(SELECTORS.COND_VALUE_SEL);
         const $checklist  = $condRow.find(SELECTORS.COND_VALUE_CHECKLIST);
@@ -711,6 +729,7 @@
 
     /* ── Rows ────────────────────────────────────────────────────────────── */
 
+    /** True when the row joins the one above it with "or". */
     function isOrRow($condRow) {
         return $condRow.find(SELECTORS.COND_JOIN).attr('aria-pressed') === 'true';
     }
@@ -721,6 +740,7 @@
             .find(SELECTORS.COND_JOIN).attr('aria-pressed', or ? 'true' : 'false').text(or ? 'or' : 'and');
     }
 
+    /** The row <template> of $list's builder, or the page-wide #mmi-condition-row-template when the builder has none. */
     function rowTemplate($list) {
         const own = rootOf($list).children(SELECTORS.ROW_TEMPLATE)[0];
         return own || document.querySelector(SELECTORS.LEGACY_TEMPLATE);
@@ -737,6 +757,7 @@
         return $row;
     }
 
+    /** Shows the builder's empty hint only while it has no condition rows. */
     function updateEmptyHint($root) {
         if (!$root.length) return;
         const n = $root.find(SELECTORS.LIST + ' ' + SELECTORS.CONDITION_ROW).length;
@@ -792,6 +813,7 @@
 
     /* ── Passing notice beside the builder's buttons ───────────────────── */
 
+    /** Shows a passing notice beside the builder's buttons for a few seconds. */
     function showNotice($root, text) {
         const $n = $root.find(SELECTORS.NOTICE).first();
         clearTimeout($n.data('timer'));
@@ -803,6 +825,7 @@
 
     let librarySets = null; // one fetch per page view; reopened panels reuse it
 
+    /** One saved condition in words, for the library list and its search. */
     function describeCondition(c, i) {
         const noValue = NO_VALUE_OPERATORS.indexOf(c.operator) !== -1;
         const value   = c.operator === PATTERN_OPERATOR ? (PATTERNS[c.value] || c.value) : '"' + c.value + '"';
@@ -810,6 +833,7 @@
             + (c.include_children ? ' or a child term' : '');
     }
 
+    /** Draws the saved-conditions library, filtered by its search box and grouped, with Replace, Add and (where allowed) Delete per set. */
     function renderLibrary($root) {
         const $list   = $root.find(SELECTORS.LIBRARY_LIST);
         const term    = ($root.find(SELECTORS.LIBRARY_SEARCH).val() || '').toLowerCase();
@@ -849,6 +873,7 @@
         $list.html(html);
     }
 
+    /** Toggles the builder's saved-conditions panel, closing any other open one. The library is fetched once per page view. */
     function openLibrary($root) {
         const $panel = $root.find(SELECTORS.LIBRARY);
         const $btn   = $root.find(SELECTORS.LIBRARY_BTN);
@@ -882,6 +907,7 @@
 
     /* ── Init: restore a builder's saved rows the first time it's visible ── */
 
+    /** Restores a builder's saved rows and its empty hint. */
     function initRoot(root) {
         const $root = $(root);
         initSavedConditions($root);
@@ -890,6 +916,7 @@
 
     let visibilityObserver = null;
 
+    /** Registers a builder once: restored when it first scrolls into view, or at once when IntersectionObserver is unavailable. Builders inside a <template> are skipped. */
     function watchRoot(root) {
         if (root.hasAttribute('data-cb-watched') || $(root).closest('template').length) return;
         root.setAttribute('data-cb-watched', '1');
@@ -901,11 +928,13 @@
         visibilityObserver.observe(root);
     }
 
+    /** Watches every builder in el (or the document), el itself included. */
     function initWithin(el) {
         const scope = el || document;
         $(scope).find(SELECTORS.ROOT).addBack(SELECTORS.ROOT).each(function() { watchRoot(this); });
     }
 
+    /** Sets up the visibility observer and watches the page for builders added later. */
     function observe() {
         if (window.IntersectionObserver) {
             visibilityObserver = new IntersectionObserver(function(entries) {
@@ -930,6 +959,7 @@
     /* ── Event bindings (document-delegated) ────────────────────────────── */
 
     let bound = false;
+    /** Binds the builder's document-delegated event handlers, once. */
     function bind() {
         if (bound) return;
         bound = true;

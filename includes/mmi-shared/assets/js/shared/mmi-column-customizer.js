@@ -1,11 +1,11 @@
 /**
- * MMI Column Customizer — shared "Columns" button/popover widget
+ * MMI Column Customizer — shared "Columns" button and panel
  *
  * One implementation backing every per-table column show/hide + drag-to-
  * reorder control across the MMI Suite (mmi-reverb-integration's product
- * table, mmi-import-pipeline's export preview). Persists order + visibility
+ * table, mmi-data-pipeline's export preview). Persists order + visibility
  * to localStorage under a caller-supplied key, and optionally a per-scope
- * sub-key (e.g. import-pipeline scopes by data type since its column set
+ * sub-key (e.g. data-pipeline scopes by data type since its column set
  * changes per type; reverb has one fixed column set and passes no scope).
  *
  * Two calling shapes it must support:
@@ -13,10 +13,10 @@
  *     (reverb: every <th data-resize-col>/<td data-col> always renders
  *     server-side; this module only toggles/reorders those existing nodes
  *     via the caller's onChange callback).
- *   - Dynamic columns discovered after an AJAX response (import-pipeline:
+ *   - Dynamic columns discovered after an AJAX response (data-pipeline:
  *     column set depends on the selected data type). Call setColumns()
  *     whenever the known column list changes; the panel rebuilds and
- *     reconciles any previously-stored order/visibility against it.
+ *     reconciles any order/visibility already stored against it.
  *
  * Depends on jquery-ui-sortable (bundled with WordPress core) for the
  * drag-and-drop reorder handle.
@@ -35,6 +35,7 @@ window.MMIColumnCustomizer = (function ($) {
         GROUP_TOGGLE: '[data-group-toggle]',
     };
 
+    /** The object stored under storageKey, or {} when it is missing, unreadable or localStorage is unavailable. */
     function readStorage(storageKey) {
         try {
             return JSON.parse(localStorage.getItem(storageKey)) || {};
@@ -43,6 +44,7 @@ window.MMIColumnCustomizer = (function ($) {
         }
     }
 
+    /** Stores data as JSON under storageKey; does nothing when localStorage is unavailable. */
     function writeStorage(storageKey, data) {
         try {
             localStorage.setItem(storageKey, JSON.stringify(data));
@@ -58,6 +60,7 @@ window.MMIColumnCustomizer = (function ($) {
      */
     let $backdrop = null;
 
+    /** The shared backdrop element, appended to <body> again if it was never created or has been removed. */
     function ensureBackdrop() {
         if (!$backdrop || !$backdrop.length || !$.contains(document, $backdrop.get(0))) {
             $backdrop = $('<div class="mmi-fcp-backdrop" hidden></div>').appendTo('body');
@@ -65,10 +68,12 @@ window.MMIColumnCustomizer = (function ($) {
         return $backdrop;
     }
 
+    /** Shows the shared backdrop. */
     function showBackdrop() {
         ensureBackdrop().removeAttr('hidden');
     }
 
+    /** Hides the shared backdrop, if it exists. */
     function hideBackdrop() {
         if ($backdrop) {
             $backdrop.attr('hidden', '');
@@ -122,7 +127,7 @@ window.MMIColumnCustomizer = (function ($) {
      * @param {Function} [options.onToggle] (key, checked) => void. When supplied, a
      *        checkbox toggle calls this INSTEAD of the built-in localStorage
      *        visibility bookkeeping — for a caller whose "visible" concept is actually
-     *        server-authoritative state (e.g. import-pipeline's export field
+     *        server-authoritative state (e.g. data-pipeline's export field
      *        enabled/disabled, which must persist to the profile and re-fetch data,
      *        not just hide a column client-side). Reorder/select-all/clear-all are
      *        unaffected — only the per-row checkbox handler defers to this.
@@ -136,25 +141,31 @@ window.MMIColumnCustomizer = (function ($) {
     function createInstance(options) {
         const cfg = Object.assign({
             scopeKey: null,
+            /** Every column starts visible unless the caller says otherwise. */
             defaultVisible: function () { return true; },
+            /** No-op unless the caller passes its own. */
             onChange: function () {},
             columns: [],
         }, options);
 
         let columns = cfg.columns.slice();
 
+        /** The scope sub-key in use now (cfg.scopeKey, or its result when it is a function), or null for none. */
         function currentScopeKey() {
             return typeof cfg.scopeKey === 'function' ? cfg.scopeKey() : cfg.scopeKey;
         }
 
+        /** This widget's whole stored prefs object. */
         function getPrefs() {
             return readStorage(cfg.storageKey);
         }
 
+        /** Writes this widget's whole prefs object back to localStorage. */
         function savePrefs(prefs) {
             writeStorage(cfg.storageKey, prefs);
         }
 
+        /** The part of prefs for the current scope, created when missing; prefs itself when there is no scope. */
         function scopeOf(prefs) {
             const scope = currentScopeKey();
             if (!scope) {
@@ -164,6 +175,7 @@ window.MMIColumnCustomizer = (function ($) {
             return prefs[scope];
         }
 
+        /** Every known column key in display order: the stored order first, then columns not stored yet, kept together by group when grouping is on. */
         function getOrderedKeys() {
             const scope = scopeOf(getPrefs());
             const storedOrder = Array.isArray(scope.order) ? scope.order : [];
@@ -201,12 +213,14 @@ window.MMIColumnCustomizer = (function ($) {
             return groupOrder.reduce(function (acc, g) { return acc.concat(buckets[g]); }, []);
         }
 
+        /** The stored visibility of a column, or cfg.defaultVisible(key) when none is stored. */
         function isVisible(key) {
             const scope = scopeOf(getPrefs());
             const visible = scope.visible || {};
             return Object.prototype.hasOwnProperty.call(visible, key) ? !!visible[key] : cfg.defaultVisible(key);
         }
 
+        /** Stores one column's visibility in the current scope. */
         function setVisible(key, value) {
             const prefs = getPrefs();
             const scope = scopeOf(prefs);
@@ -215,6 +229,7 @@ window.MMIColumnCustomizer = (function ($) {
             savePrefs(prefs);
         }
 
+        /** Stores the column order for the current scope. */
         function setOrder(orderedKeys) {
             const prefs = getPrefs();
             const scope = scopeOf(prefs);
@@ -222,18 +237,22 @@ window.MMIColumnCustomizer = (function ($) {
             savePrefs(prefs);
         }
 
+        /** The visible column keys in display order: what onChange receives. */
         function getVisibleOrderedKeys() {
             return getOrderedKeys().filter(isVisible);
         }
 
+        /** The known column for key, or a stand-in labelled with the key. */
         function columnFor(key) {
             return columns.filter(function (c) { return c.key === key; })[0] || { key: key, label: key };
         }
 
+        /** The label shown for a column, falling back to its key. */
         function labelFor(key) {
             return columnFor(key).label || key;
         }
 
+        /** Redraws the panel's rows (group headers, drag handle, toggle, label, any caller extras) and makes them drag-sortable. */
         function buildPanel() {
             const $body = $(cfg.panelBodySelector);
             $body.empty();
@@ -285,6 +304,7 @@ window.MMIColumnCustomizer = (function ($) {
                 axis: 'y',
                 handle: SELECTORS.DRAG_HANDLE,
                 items: '> ' + SELECTORS.DRAG_ROW,
+                /** After a drag, stores the new order and tells the caller. */
                 update: function () {
                     const orderedKeys = $body.find(SELECTORS.DRAG_ROW).map(function () {
                         return $(this).attr('data-col-key');
@@ -297,6 +317,7 @@ window.MMIColumnCustomizer = (function ($) {
             refreshGroupToggles();
         }
 
+        /** Sets every row toggle from its stored visibility, then the group toggles. */
         function refreshChecks() {
             $(cfg.panelBodySelector).find('[data-column-toggle]').each(function () {
                 $(this).prop('checked', isVisible($(this).attr('data-column-toggle')));
@@ -327,14 +348,17 @@ window.MMIColumnCustomizer = (function ($) {
             });
         }
 
+        /** Opens this instance's panel as the shared modal. */
         function openPanel() {
             openModal(cfg.panelSelector);
         }
 
+        /** Closes this instance's panel and the backdrop. */
         function closePanel() {
             closeModal(cfg.panelSelector);
         }
 
+        /** Binds the button, outside-click, close, row and group toggle, label and select/clear-all handlers, all delegated from document so a moved or redrawn panel keeps working. */
         function bindPanelInteractions() {
             $(document).on('click', cfg.buttonSelector, function (e) {
                 e.stopPropagation();
@@ -345,9 +369,8 @@ window.MMIColumnCustomizer = (function ($) {
                 }
             });
 
-            // A centered modal has no on-screen anchor to go stale, so unlike
-            // the button-anchored popover this replaced, it no longer needs
-            // to hide itself on window scroll.
+            // A click outside the panel closes it. A centered modal has no
+            // on-screen anchor to go stale, so it stays open on window scroll.
             $(document).on('click', function () {
                 if (!$(cfg.panelSelector).prop('hidden')) {
                     closePanel();

@@ -10,8 +10,8 @@
  * worker puts it into this page), and announces itself again.
  *
  *   window.mmiExtConnect = { rest, legacy, nonce, version, name }
- * rest: the shell's routes. legacy: the routes copies of the extension from before the shell call (Product Data's), handed
- * over as `rest` for them, with the shell's as `shell`.
+ * rest: the shell's routes. legacy: the routes that copies of the extension made before the shell still call (Product
+ * Data's), handed over as `rest` for them, with the shell's as `shell`.
  */
 ( function () {
 	'use strict';
@@ -51,6 +51,7 @@
 
 	const post = ( data ) => window.postMessage( Object.assign( { [ TAG ]: true, from: 'page' }, data ), location.origin );
 
+	/** A call to the shell's REST routes as the signed-in user; resolves with the JSON, rejects with the store's message. */
 	function api( route, method, body, keepalive ) {
 		return window.fetch( CFG.rest + route, {
 			method,
@@ -67,6 +68,7 @@
 		} );
 	}
 
+	/** Shows text in the status notice (kind: success|info|warning|error), with %name filled in. */
 	function say( kind, text ) {
 		status.className = 'notice inline notice-' + kind;
 		const p = document.createElement( 'p' );
@@ -86,6 +88,7 @@
 		return false;
 	}
 
+	/** The Connect button and status line for what the extension last said: missing, two copies, outdated, elsewhere, connected or found. */
 	function paint() {
 		if ( ! ext ) {
 			btn.disabled = true;
@@ -109,6 +112,7 @@
 		}
 	}
 
+	/** A stored UTC time ('Y-m-d H:i:s') in this browser's local format, or "Not yet" when empty. */
 	function when( iso ) {
 		if ( ! iso ) {
 			return MESSAGES.never;
@@ -116,6 +120,7 @@
 		return new Date( iso.replace( ' ', 'T' ) + 'Z' ).toLocaleString( undefined, { dateStyle: 'medium', timeStyle: 'short' } );
 	}
 
+	/** The connected-browsers table, one row per key with its Disconnect button. */
 	function rows( tokens ) {
 		list.replaceChildren();
 		if ( ! tokens.length ) {

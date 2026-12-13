@@ -51,12 +51,14 @@ window.MMIModal = (function ($) {
     let openBackdropEl = null;
     let lastFocusedEl = null;
 
+    /** The visible focusable elements inside the modal, in DOM order. */
     function focusableIn(backdropEl) {
         return Array.prototype.slice
             .call(backdropEl.querySelectorAll(SELECTORS.FOCUSABLE))
             .filter(function (el) { return el.offsetParent !== null; });
     }
 
+    /** While a modal is open: Escape closes it, and Tab/Shift+Tab wrap focus inside it. */
     function onKeydown(e) {
         if (!openBackdropEl) {
             return;
@@ -82,6 +84,7 @@ window.MMIModal = (function ($) {
         }
     }
 
+    /** The modal's element from an id, a selector, an element or a jQuery object (null when nothing matches). */
     function resolve(target) {
         if (typeof target === 'string') {
             const byId = document.getElementById(target);
@@ -127,6 +130,7 @@ window.MMIModal = (function ($) {
         }
     }
 
+    /** True when the modal exists and isn't hidden. */
     function isOpen(target) {
         const el = resolve(target);
         return !!el && !el.hasAttribute('hidden');

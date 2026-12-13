@@ -26,7 +26,8 @@
  *
  * The extension itself (E1c): the shell's files are this library's browser-extension/ folder, and each part brings its
  * own folder (register_part() 'files'), carried under parts/{id}/ in the download. A part's sw-part.js is loaded by the
- * shell's service worker (parts.js, written here), and its bridge-part.js goes on the store's admin pages with the
+ * shell's service worker through parts.js, which parts_js() writes into each download (no such file in the repo), and
+ * its bridge-part.js goes on the store's admin pages with the
  * shell's bridge.js. A store's own download carries the parts registered on that store; the Chrome Web Store's package
  * is built where every part is installed. The Chrome extension page (SLUG) is the shell's: install, connect, connected
  * browsers, then each part's sections (action mmi_browser_extension_sections).
@@ -74,6 +75,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 		/** Browsers disconnected by a newer version during the sign-in, recorded once the user is known. */
 		private static ?array $retired = null;
 
+		/** Hooks the token sign-in, the REST routes, the download and the Chrome extension page, once. */
 		public static function init(): void {
 			if ( self::$initialized ) {
 				return;
@@ -104,8 +106,8 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 		 *   locked:   optional callable → '' when usable, else why not (shown to the person)
 		 *   files:    optional callable( string $root ) → [ path in the part => file ]: the part's browser files, from the
 		 *             live plugin, or from $root, another copy of the plugin (a pushed commit, for the Web Store package)
-		 *   legacy:   true for the one part whose routes copies of the extension from before the shell call at the store's
-		 *             address (Product Data): the connect page still hands that address over for them
+		 *   legacy:   true for the one part (Product Data) whose routes extension copies built without the shell call at the
+		 *             store's address: the connect page hands that address over for them
 		 * }
 		 */
 		public static function register_part( array $part ): void {
@@ -195,7 +197,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 		 */
 		private static function route_cap(): ?string {
 			$uri   = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only matched against patterns
-			$route = isset( $_GET['rest_route'] ) ? (string) wp_unslash( $_GET['rest_route'] ) : (string) wp_parse_url( $uri, PHP_URL_PATH ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only routing
+			$route = isset( $_GET['rest_route'] ) ? (string) wp_unslash( $_GET['rest_route'] ) : (string) wp_parse_url( $uri, PHP_URL_PATH ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only: only matched against route patterns to pick the capability
 			if ( preg_match( '#/' . preg_quote( self::NS, '#' ) . '/hello/?$#', $route ) ) {
 				return '';
 			}
@@ -269,6 +271,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 			return $rows;
 		}
 
+		/** The stored form of a key's secret: an HMAC with the site's auth salt, so the key itself is never kept. */
 		private static function hash( string $secret ): string {
 			return hash_hmac( 'sha256', $secret, wp_salt( 'auth' ) );
 		}
@@ -290,6 +293,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 
 		/* ── Routes ─────────────────────────────────────────────────────── */
 
+		/** Registers the shell's own routes under NS: pair, tokens and revoke (cookie), hello (key). */
 		public static function routes(): void {
 			$cookie = [ __CLASS__, 'may_connect' ];
 			register_rest_route( self::NS, '/pair', [ 'methods' => 'POST', 'permission_callback' => $cookie, 'callback' => [ __CLASS__, 'pair' ] ] );
@@ -386,6 +390,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 
 		/* ── The Chrome extension page ──────────────────────────────────── */
 
+		/** Admin URL of the Chrome extension page. */
 		public static function page_url(): string {
 			return admin_url( 'admin.php?page=' . self::SLUG );
 		}
@@ -422,6 +427,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 			}
 		}
 
+		/** The page's script and style, with the REST base, nonce and version it connects with. Only on that page. */
 		public static function assets( $hook ): void {
 			if ( ! is_string( $hook ) || strpos( $hook, self::SLUG ) === false || ! function_exists( 'mmi_shared_assets_winner' ) ) {
 				return;
@@ -444,7 +450,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 		}
 
 		/**
-		 * Where copies of the extension from before the shell send every call: the legacy part's routes (Product Data's
+		 * Where extension copies built without the shell send every call: the legacy part's routes (Product Data's
 		 * mmpt/v1/), '' when no part is one. The connect page hands it over as `rest`, the shell's own as `shell`.
 		 */
 		private static function legacy_rest(): string {
@@ -471,6 +477,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 			return (string) apply_filters( 'mmi_browser_extension_update_help', $text, $lead );
 		}
 
+		/** The Chrome extension page: install, connect, connected browsers, then each part's sections. */
 		public static function render(): void {
 			if ( self::page_cap() === '' ) {
 				wp_die( esc_html__( 'Insufficient permissions.', 'mmi-shared' ) );
@@ -599,7 +606,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 			return array_merge( [ 'bridge.js' ], array_values( array_filter( array_keys( $files ), static fn( $f ) => (bool) preg_match( '#^parts/[a-z0-9-]+/bridge-part\.js$#', $f ) ) ) );
 		}
 
-		/** parts.js: the parts this copy carries, loaded by the shell's service worker. */
+		/** The generated parts.js that goes into each download: the parts this copy carries, loaded by the shell's service worker. */
 		private static function parts_js( array $files ): string {
 			$parts = [];
 			$load  = [];
@@ -630,7 +637,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 
 		/** The shell's manifest. @return array */
 		private static function manifest( string $dir = '' ): array {
-			$m = json_decode( (string) @file_get_contents( ( $dir !== '' ? trailingslashit( $dir ) : self::shell_dir() ) . 'manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors -- a local file
+			$m = json_decode( (string) @file_get_contents( ( $dir !== '' ? trailingslashit( $dir ) : self::shell_dir() ) . 'manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors -- reads a local manifest.json; a missing file gives []
 			return is_array( $m ) ? $m : [];
 		}
 
@@ -768,7 +775,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 			header( 'Content-Type: application/zip' );
 			header( 'Content-Disposition: attachment; filename="' . self::ZIP_PREFIX . sanitize_file_name( self::version() ) . '.zip"' );
 			header( 'Content-Length: ' . (string) filesize( $tmp ) );
-			readfile( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			readfile( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- streams the zip just built in a local temp file
 			wp_delete_file( $tmp );
 			exit;
 		}

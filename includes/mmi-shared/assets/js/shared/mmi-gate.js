@@ -50,6 +50,7 @@ window.MMIGate = (function ($) {
 	let restoringFocus = false;
 	let inited = false;
 
+	/** Escapes a value for use in HTML text or a quoted attribute; null and undefined give ''. */
 	function escapeHtml(value) {
 		return String(value == null ? '' : value)
 			.replace(/&/g, '&amp;')
@@ -59,14 +60,17 @@ window.MMIGate = (function ($) {
 			.replace(/'/g, '&#39;');
 	}
 
+	/** Fills the first %s in a localized template with value. */
 	function format(template, value) {
 		return String(template || '%s').replace('%s', value);
 	}
 
+	/** The localized entry for a plugin slug, or a stand-in that shows the slug and counts as unavailable. */
 	function plugin(slug) {
 		return (data.plugins && data.plugins[slug]) || { label: slug, short: slug, product_url: '', available: false };
 	}
 
+	/** The localized catalog entry for a feature id, or null when it isn't in the catalog. */
 	function feature(id) {
 		return (data.features && data.features[id]) || null;
 	}
@@ -100,6 +104,7 @@ window.MMIGate = (function ($) {
 
 	/* ── Tooltip ────── */
 
+	/** The one tooltip element on <body>, created and wired on first use. */
 	function ensurePopover() {
 		if (popoverEl) {
 			return popoverEl;
@@ -120,16 +125,18 @@ window.MMIGate = (function ($) {
 		return popoverEl;
 	}
 
+	/** One feature's title and pitch as a list item for the header-chip tooltip. */
 	function featureItemHtml(f) {
 		return `<li><strong>${escapeHtml(f.title)}</strong> — ${escapeHtml(f.pitch)}</li>`;
 	}
 
-	// A bare plugin slug also covers its modules ('slug:module'), as in MMI_Feature_Gate::consumes().
+	/** True when consumer is in consumers. A bare plugin slug also covers its modules ('slug:module'), as in MMI_Feature_Gate::consumes(). */
 	function consumes(consumer, consumers) {
 		return consumers.indexOf(consumer) !== -1
 			|| (consumer.indexOf(':') === -1 && consumers.some(function (c) { return c.indexOf(consumer + ':') === 0; }));
 	}
 
+	/** The tooltip's inner HTML for a trigger: a header chip lists what its plugin adds to this one, any other trigger shows its one feature; a missing plugin adds the "requires" line and its product link. */
 	function contentFor(trigger) {
 		const slug = trigger.getAttribute('data-gate-slug');
 		const p = plugin(slug);
@@ -161,6 +168,7 @@ window.MMIGate = (function ($) {
 		return body;
 	}
 
+	/** Places the tooltip below the trigger, or above it when there is no room below, kept inside the viewport. Sets CSS custom properties only. */
 	function position(trigger) {
 		const rect = trigger.getBoundingClientRect();
 		const pop = popoverEl.getBoundingClientRect();
@@ -181,6 +189,7 @@ window.MMIGate = (function ($) {
 		popoverEl.style.setProperty('--mmi-gate-y', `${Math.round(top)}px`);
 	}
 
+	/** Shows the tooltip for trigger. A pinned tooltip (opened by click or key) ignores pointer-leave and closes only on a second click, Escape or a click elsewhere. */
 	function open(trigger, pin) {
 		clearTimeout(openTimer);
 		cancelClose();
@@ -198,6 +207,7 @@ window.MMIGate = (function ($) {
 		trigger.setAttribute('aria-describedby', popoverEl.id);
 	}
 
+	/** Hides the tooltip and clears the open trigger's state. */
 	function close() {
 		clearTimeout(openTimer);
 		cancelClose();
@@ -213,6 +223,7 @@ window.MMIGate = (function ($) {
 		pinned = false;
 	}
 
+	/** Opens on hover after a short delay, unless hover is suppressed after Escape. */
 	function scheduleOpen(trigger) {
 		if (hoverSuppressed) {
 			return;
@@ -221,6 +232,7 @@ window.MMIGate = (function ($) {
 		openTimer = setTimeout(function () { open(trigger, false); }, TIMING.OPEN_DELAY_MS);
 	}
 
+	/** Closes after a short delay so the pointer can move into the tooltip; a pinned tooltip stays. */
 	function scheduleClose() {
 		clearTimeout(openTimer);
 		if (pinned) {
@@ -230,10 +242,12 @@ window.MMIGate = (function ($) {
 		closeTimer = setTimeout(close, TIMING.CLOSE_DELAY_MS);
 	}
 
+	/** Cancels a pending delayed close. */
 	function cancelClose() {
 		clearTimeout(closeTimer);
 	}
 
+	/** Binds the delegated trigger handlers and the document-level close, scroll and resize handlers, once. */
 	function init() {
 		if (inited) {
 			return;

@@ -28,11 +28,10 @@
          * Initialize column resizing for all tables
          */
         init: function() {
-            // Opt-in only: only initialize tables that explicitly request resizing.
-            // Previously targeted .wp-list-table globally, which forced table-layout:fixed
-            // on all WP core admin tables (products, plugins, posts, etc.) and corrupted
-            // their native column-width distribution. Now only .mmi-data-table and
-            // tables with [data-mmi-resizable] are initialized.
+            // Opt-in only: .mmi-data-table and tables with [data-mmi-resizable].
+            // Resizing forces table-layout:fixed, which would corrupt the native
+            // column-width distribution of WP core admin tables (products,
+            // plugins, posts, etc.), so .wp-list-table is never targeted.
             const $tables = $([
                 '.mmi-data-table',
                 '[data-mmi-resizable]'
@@ -77,7 +76,7 @@
             // Per-table event namespace prevents document-level handlers from accumulating
             // across multiple tables and ensures cleanup only affects this table's handlers.
             const namespace = '.mmi-resizer-' + tableId;
-            // A table swapped in place (mmi-table-sort load()) is set up again under the same id: drop the old one's.
+            // A table swapped in place (mmi-table-sort load()) is set up again under the same id: drop the earlier setup's handlers.
             $(document).off(namespace);
             
             // Mark as initialized

@@ -1,9 +1,7 @@
 /**
  * MMI Pagination — shared "Compact" pagination control (prev/next + label)
  *
- * The suite had 9 independent pagination implementations before this
- * (AGENTS.md changelog 1.118.0's usage survey), including 3 incompatible
- * ones inside mmi-import-pipeline alone. This is the "Compact" variant:
+ * The suite's one shared pagination control, in its "Compact" variant:
  * prev/next buttons plus a "Page X of Y" label, no numbered pages — the
  * right fit for a dataset paged via a server AJAX call per page (this
  * plugin's total isn't known client-side up front, or the row count is too
@@ -27,7 +25,7 @@
  *   pager.setTotalPages(3);
  *   pager.setPage(1);
  *
- * Two optional slots, both off by default (existing callers unaffected):
+ * Two optional slots, both off by default:
  *   showFirstLast: true          — adds First/Last buttons flanking Prev/Next.
  *                                  For a real WordPress-native First/Last
  *                                  pagination convention (DEC-07), not just
@@ -94,6 +92,7 @@ window.MMIPagination = (function ($) {
         return $('<button type="button"></button>').addClass(classes.join(' ')).attr('data-dir', dir).html(label).prop('disabled', disabled);
     }
 
+    /** Draws the label, the nav controls and (with pageSizes) the page-size <select> into the container. */
     function render($container, state, cfg) {
         const label = MESSAGES.PAGE_LABEL
             .replace('%current%', state.page)
@@ -154,6 +153,7 @@ window.MMIPagination = (function ($) {
             pageSize: cfg.pageSize,
         };
 
+        /** Moves to page (clamped to 1..totalPages), re-renders and calls onPageChange; no-op when already there. */
         function go(page) {
             const clamped = Math.min(state.totalPages, Math.max(1, page));
             if (clamped === state.page) {
@@ -168,9 +168,13 @@ window.MMIPagination = (function ($) {
         // drive, so no click delegation or page-size change handler either.
         if (!cfg.getHref) {
             const DIR_TARGETS = {
+                /** The first page. */
                 first: function () { return 1; },
+                /** One page back (go() clamps it). */
                 prev: function () { return state.page - 1; },
+                /** One page on (go() clamps it). */
                 next: function () { return state.page + 1; },
+                /** The last page. */
                 last: function () { return state.totalPages; },
             };
 
@@ -189,7 +193,9 @@ window.MMIPagination = (function ($) {
         render($container, state, cfg);
 
         return {
+            /** The current page, 1-indexed. */
             getPage: function () { return state.page; },
+            /** Moves to page and fires onPageChange, as a click would. */
             setPage: function (page) { go(page); },
             /** Update the known page count (e.g. after a filter changes row count) without firing onPageChange. */
             setTotalPages: function (totalPages) {

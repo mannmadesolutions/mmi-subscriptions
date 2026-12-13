@@ -55,10 +55,8 @@ if ( ! defined( 'MMI_LICENSE_GRACE_DAYS' ) ) {
 
 /**
  * Until when a cached license row without a signature still counts (ADR-0012).
- * Signing shipped 2026-09-26. The only installs that existed then
- * (mannmade.us, studiomann.com) were re-signed and verified the same day, so
- * the transition was closed immediately: unsigned rows no longer count. Kept
- * as a constant for a future key or claim-format change that needs one.
+ * Set to the day signing started, so unsigned rows never count. It stays a
+ * constant so a future key or claim-format change can open a transition window.
  */
 if ( ! defined( 'MMI_LICENSE_UNSIGNED_UNTIL' ) ) {
 	define( 'MMI_LICENSE_UNSIGNED_UNTIL', '2026-09-26 00:00:00' );
@@ -158,10 +156,9 @@ if ( ! function_exists( 'mmi_license_trusted_row' ) ) {
 	 * Signed and valid: the row, with every field the gate relies on taken
 	 * from the signed claim, so editing the plain fields changes nothing.
 	 *
-	 * Unsigned: rows cached before signing shipped. Accepted until
-	 * MMI_LICENSE_UNSIGNED_UNTIL so no site loses its plugins on update, and
-	 * each sighting queues a background re-check that replaces it with a
-	 * signed row. After that date, rejected.
+	 * Unsigned: accepted only before MMI_LICENSE_UNSIGNED_UNTIL (a transition
+	 * window), and each sighting queues a background re-check that replaces it
+	 * with a signed row. After that date, rejected.
 	 *
 	 * Signed but invalid (tampered, other domain, unknown key): rejected,
 	 * plus the same background re-check (a changed domain resolves itself).
@@ -421,8 +418,8 @@ if ( ! function_exists( 'mmi_license_revalidate_all' ) ) {
 	 * Re-check every license this site has cached against the license
 	 * server's wp_mmi_licenses table — the source of truth — so a key that
 	 * was deleted, suspended, revoked, or expired there stops unlocking
-	 * plugins here. Covers every cached scope (per-plugin keys and trials,
-	 * not just 'mmi-suite', which is all the old daily check looked at).
+	 * plugins here. Covers every cached scope: per-plugin keys and trials as
+	 * well as 'mmi-suite'.
 	 *
 	 * On the license server itself this is a local DB read
 	 * (MMI_License_Manager::sync_local_license_cache()) — no HTTP, no

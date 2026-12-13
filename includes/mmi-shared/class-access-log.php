@@ -4,13 +4,12 @@
  * any MMI plugin that learns from it (mmi-seo's 404 shapes and Bing errors,
  * Google Services' scraper networks, Server Monitor's visitors).
  *
- * Why a shared class: each plugin used to find the log with glob() and
- * fopen(). On RunCloud and many shared hosts, web PHP runs under
- * open_basedir, which keeps it inside the site folder, so those calls fail
- * in the dashboard and in WP-Cron while the same code works from WP-CLI
- * (which has no open_basedir). Server Monitor 2.11.0 found this; a shell
- * command isn't bound by open_basedir, so a log PHP can't open can still be
- * read with `tail` when the host allows shell_exec.
+ * Why a shared class: on RunCloud and many shared hosts, web PHP runs under
+ * open_basedir, which keeps it inside the site folder, so a plain glob() and
+ * fopen() of the log fail in the dashboard and in WP-Cron while the same code
+ * works from WP-CLI (which has no open_basedir). A shell command isn't bound
+ * by open_basedir, so a log PHP can't open can still be read with `tail` when
+ * the host allows shell_exec. One class handles both, for every plugin.
  *
  * - Candidates by host convention (RunCloud, cPanel, Plesk) plus the
  *   `mmi_access_logs` filter (paths or glob patterns). The first pattern that
@@ -108,8 +107,8 @@ class MMI_Access_Log {
 	private static function match( string $pattern ): array {
 		$found = array();
 		foreach ( (array) @glob( $pattern ) as $file ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors -- open_basedir
-			if ( is_string( $file ) && @is_file( $file ) && @is_readable( $file ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
-				$found[ $file ] = array( 'mtime' => (int) @filemtime( $file ), 'size' => (int) @filesize( $file ), 'via' => 'php' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			if ( is_string( $file ) && @is_file( $file ) && @is_readable( $file ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors -- open_basedir makes these checks warn on paths outside it; a failed check just skips the file
+				$found[ $file ] = array( 'mtime' => (int) @filemtime( $file ), 'size' => (int) @filesize( $file ), 'via' => 'php' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- the file can rotate away between glob() and stat; 0 is then a harmless value
 			}
 		}
 		if ( $found || ! self::outside_basedir( $pattern ) || ! self::can_shell() ) {
@@ -124,7 +123,7 @@ class MMI_Access_Log {
 		}
 		$cmd = 'cd ' . escapeshellarg( $dir ) . ' 2>/dev/null && for f in ' . $glob . '; do'
 			. ' if [ -f "$f" ] && [ -r "$f" ]; then printf \'%s|%s|%s\n\' "$f" "$(stat -c %Y "$f" 2>/dev/null)" "$(stat -c %s "$f" 2>/dev/null)"; fi; done';
-		$out = @shell_exec( $cmd ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions
+		$out = @shell_exec( $cmd ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions -- the directory is escapeshellarg()'d and the glob part passed the character whitelist above; a disabled shell_exec must not warn
 		foreach ( is_string( $out ) ? explode( "\n", trim( $out ) ) : array() as $row ) {
 			$parts = explode( '|', $row );
 			if ( count( $parts ) === 3 && $parts[0] !== '' && strpos( $parts[0], '/' ) === false ) {
@@ -137,9 +136,9 @@ class MMI_Access_Log {
 	/** A file's identity, so a cursor can tell when the log was rotated. */
 	public static function inode( string $path, string $via ): int {
 		if ( $via === 'php' ) {
-			return (int) @fileinode( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return (int) @fileinode( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- the log can rotate away or sit outside open_basedir; 0 then means unknown
 		}
-		$out = self::can_shell() ? @shell_exec( 'stat -c %i ' . escapeshellarg( $path ) . ' 2>/dev/null' ) : ''; // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions
+		$out = self::can_shell() ? @shell_exec( 'stat -c %i ' . escapeshellarg( $path ) . ' 2>/dev/null' ) : ''; // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions -- the path is escapeshellarg()'d; only used when PHP itself can't stat the file
 		return (int) trim( (string) $out );
 	}
 
@@ -206,7 +205,7 @@ class MMI_Access_Log {
 	private static function open( string $path, string $via, int $from ) {
 		$gz = substr( $path, -3 ) === '.gz';
 		if ( $via === 'php' ) {
-			$h = $gz ? @gzopen( $path, 'rb' ) : @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			$h = $gz ? @gzopen( $path, 'rb' ) : @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions -- a log of many MB is streamed in chunks, which WP_Filesystem can't do; a rotated-away or blocked file returns null
 			if ( ! $h ) {
 				return null;
 			}
@@ -222,7 +221,7 @@ class MMI_Access_Log {
 			$cmd = $gz
 				? 'gzip -dc ' . escapeshellarg( $path ) . ' 2>/dev/null'
 				: 'tail -c +' . ( $from + 1 ) . ' ' . escapeshellarg( $path ) . ' 2>/dev/null';
-			$h = @popen( $cmd, 'r' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions
+			$h = @popen( $cmd, 'r' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions -- the path is escapeshellarg()'d and the offset is an int; a failed popen falls back to exec mode
 			if ( $h ) {
 				return array( 'mode' => 'pipe', 'h' => $h, 'path' => $path, 'gz' => $gz, 'chunk' => MB_IN_BYTES, 'stream' => true );
 			}
@@ -237,7 +236,7 @@ class MMI_Access_Log {
 			case 'pipe':
 				$out = '';
 				while ( strlen( $out ) < $source['chunk'] && ! feof( $source['h'] ) ) {
-					$part = fread( $source['h'], $source['chunk'] - strlen( $out ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+					$part = fread( $source['h'], $source['chunk'] - strlen( $out ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- chunked read of the stream opened in open(); WP_Filesystem has no streaming read
 					if ( $part === false || $part === '' ) {
 						break;
 					}
@@ -250,17 +249,18 @@ class MMI_Access_Log {
 		}
 		// exec: a .gz is decompressed again for each chunk, so rotated archives are slow this way.
 		$cat = $source['gz'] ? 'gzip -dc ' . escapeshellarg( $source['path'] ) . ' 2>/dev/null | tail -c +' . ( $pos + 1 ) : 'tail -c +' . ( $pos + 1 ) . ' ' . escapeshellarg( $source['path'] ) . ' 2>/dev/null';
-		$out = @shell_exec( $cat . ' | head -c ' . (int) $source['chunk'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions
+		$out = @shell_exec( $cat . ' | head -c ' . (int) $source['chunk'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.PHP.DiscouragedPHPFunctions -- the path is escapeshellarg()'d, $pos is an int and the chunk size is cast to int
 		return is_string( $out ) ? $out : '';
 	}
 
+	/** Closes whatever open() opened (nothing to close in exec mode). */
 	private static function close( array $source ): void {
 		if ( $source['mode'] === 'pipe' ) {
 			pclose( $source['h'] );
 		} elseif ( $source['mode'] === 'gz' ) {
 			gzclose( $source['h'] );
 		} elseif ( $source['mode'] === 'file' ) {
-			fclose( $source['h'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			fclose( $source['h'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- closes the handle open() got from fopen()
 		}
 	}
 
@@ -367,10 +367,12 @@ class MMI_Access_Log {
 		return true;
 	}
 
+	/** True when shell_exec is usable here (exists and isn't in disable_functions). */
 	public static function can_shell(): bool {
 		return self::can( 'shell_exec' ) && function_exists( 'escapeshellarg' );
 	}
 
+	/** True when $fn exists and the host hasn't listed it in disable_functions. */
 	private static function can( string $fn ): bool {
 		if ( ! function_exists( $fn ) ) {
 			return false;

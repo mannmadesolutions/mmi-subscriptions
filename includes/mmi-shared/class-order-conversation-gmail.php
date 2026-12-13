@@ -46,6 +46,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Gmail', false ) ) {
 
 		const GMAIL_CLASS = '\\WPMailSMTP\\Vendor\\Google\\Service\\Gmail';
 
+		/** Hooks the poll and its schedule, and the reply-address filter while turned on. */
 		public static function init(): void {
 			add_action( self::HOOK_POLL, array( __CLASS__, 'poll' ) );
 			add_action( 'action_scheduler_init', array( __CLASS__, 'schedule' ) );
@@ -59,6 +60,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Gmail', false ) ) {
 			return class_exists( 'MMI_Settings' ) && MMI_Settings::get( self::SETTING, 'no' ) === 'yes' && self::gmail_mailer_active();
 		}
 
+		/** True when WP Mail SMTP is installed and its mailer is set to Gmail. */
 		public static function gmail_mailer_active(): bool {
 			return class_exists( '\\WPMailSMTP\\Options' )
 				&& class_exists( '\\WPMailSMTP\\Providers\\Gmail\\Auth' )
@@ -100,6 +102,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Gmail', false ) ) {
 			return '';
 		}
 
+		/** First 10 hex characters of an HMAC over the order id, so a guessed plus-address is refused. */
 		private static function signature( int $order_id ): string {
 			return substr( hash_hmac( 'sha256', 'mmi-order-reply-' . $order_id, wp_salt( 'auth' ) ), 0, 10 );
 		}
@@ -129,6 +132,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Gmail', false ) ) {
 
 		/* ── Polling ────── */
 
+		/** A Gmail API service on WP Mail SMTP's own authorized client. */
 		private static function gmail() {
 			$client = ( new \WPMailSMTP\Providers\Gmail\Auth() )->get_client();
 			$class  = self::GMAIL_CLASS;
@@ -266,6 +270,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Gmail', false ) ) {
 			$gmail->users_messages->modify( 'me', $message_id, $req );
 		}
 
+		/** The LABEL_NAME label's id: remembered, else found by name, else created. */
 		private static function label_id( $gmail ): string {
 			$id = (string) get_option( self::OPTION_LABEL, '' );
 			if ( $id !== '' ) {

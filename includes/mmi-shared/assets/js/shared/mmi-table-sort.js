@@ -75,17 +75,20 @@
 
     /* ── Setup ───────────────────────────────────────────────────────────── */
 
+    /** The cells of the table's last header row (the one with the column headings). */
     function headerCells(table) {
         const row = table.tHead && table.tHead.rows[table.tHead.rows.length - 1];
         return row ? Array.from(row.cells) : [];
     }
 
+    /** True when the table's plugin already sorts at least one heading itself. */
     function isOwned(table) {
         return headerCells(table).some(function (th) {
             return th.matches(OWNED_HEADING) || th.querySelector(OWNED_INSIDE);
         });
     }
 
+    /** True for headings with nothing to sort by: checkbox, actions or image columns, empty headings, or data-mmi-sort="off". */
     function isSkippedHeading(th) {
         if (th.getAttribute(ATTR.MODE) === 'off') return true;
         if (SKIP_HEADING_CLASS.test(th.className)) return true;
@@ -93,6 +96,7 @@
         return text === '' || SKIP_HEADING_TEXT.test(text);
     }
 
+    /** True when a pager sits in the table's own section, so only one page of rows is loaded. */
     function hasPagination(table) {
         // The table's own section only — a pager elsewhere on the page is
         // some other table's.
@@ -101,12 +105,14 @@
         return !!(scope && scope.querySelector(PAGINATION));
     }
 
+    /** Makes a heading sortable by this script: classes, keyboard focus and aria-sort. */
     function markHeading(th) {
         th.classList.add(CSS.SORTABLE, CSS.AUTO);
         th.setAttribute('tabindex', '0');
         th.setAttribute('aria-sort', 'none');
     }
 
+    /** Decides once how a table sorts (server, page, owned, paged or client) and marks its headings; a client table re-rendered by its plugin gets its new headings marked. */
     function setup(table) {
         if (!table.tHead) return;
         if (table.getAttribute(ATTR.READY) === 'client') {
@@ -158,6 +164,7 @@
         });
     }
 
+    /** Shows the sort direction on th and clears it from the table's other headings. */
     function setIndicator(table, th, dir) {
         headerCells(table).forEach(function (cell) {
             cell.classList.remove(CSS.ASC, CSS.DESC);
@@ -172,6 +179,7 @@
     const state = new WeakMap(); // table => { index, dir }
     let reordering = false;
 
+    /** The value a cell sorts by: data-sort-value, a lone form control's value, or its visible text, with placeholders such as "—" counted as empty. */
     function cellValue(cell) {
         if (!cell) return '';
         if (cell.hasAttribute(ATTR.VALUE)) return cell.getAttribute(ATTR.VALUE);
@@ -190,6 +198,7 @@
 
     const PLACEHOLDER = /^(—|–|-|n\/a|none)$/i;
     const NUMBER = /^[-−+]?[$€£¥]?\s?[-−]?[\d,]*\.?\d+\s?%?$/;
+    /** Parses a number from text that may hold a currency sign, thousands commas, a percent sign or a Unicode minus. */
     function toNumber(v) {
         return parseFloat(v.replace(/[−]/g, '-').replace(/[^0-9.\-]/g, ''));
     }
@@ -213,6 +222,7 @@
         return tr.cells.length === 1 && tr.cells[0].colSpan > 1 && tr.cells[0].colSpan >= Math.ceil(columns / 2);
     }
 
+    /** Sorts every tbody of the table in the browser by one column. Attached rows move with their parent row, empty values go last in both directions, and ties keep their order. */
     function sortClient(table, index, dir) {
         const columns = headerCells(table).length;
         reordering = true;
@@ -246,6 +256,7 @@
         setTimeout(function () { reordering = false; }, 0);
     }
 
+    /** Sorts by the heading clicked or pressed: a server table asks for the new order (in place inside a region, else by page load), a client table sorts in the browser. Each press toggles asc/desc. */
     function onActivate(th) {
         const table = th.closest('table');
         if (!table) return;
@@ -268,7 +279,7 @@
             }
             const refocus = th === document.activeElement;
             load(url, region).then(function (fresh) {
-                // The heading pressed was replaced: keep the keyboard where it was.
+                // The swap replaces the pressed heading: focus its copy in the new table.
                 const again = refocus && fresh && fresh.querySelector(`th[${ATTR.KEY}="${window.CSS.escape(key)}"]`);
                 if (again) again.focus();
             });
@@ -362,6 +373,7 @@
 
     /* ── Events ──────────────────────────────────────────────────────────── */
 
+    /** The heading this script sorts that an event landed on, or null when it landed on a control inside it. */
     function autoHeading(target) {
         if (!(target instanceof Element)) return null;
         if (target.closest('input, select, button, a, label, textarea')) return null;
@@ -397,6 +409,7 @@
     let scheduled = false;
     const resort = new Set();
 
+    /** Sets up every table on the page and re-applies the sort of tables whose rows were re-rendered. */
     function scan() {
         scheduled = false;
         document.querySelectorAll('body.mmi-page table').forEach(setup);
@@ -411,19 +424,21 @@
         resort.clear();
     }
 
+    /** Runs scan() on the next animation frame, once however many mutations arrive. */
     function schedule() {
         if (scheduled) return;
         scheduled = true;
         window.requestAnimationFrame(scan);
     }
 
+    /** Scans now and watches the page for tables added or re-rendered later. Does nothing outside body.mmi-page. */
     function start() {
         if (!document.body || !document.body.classList.contains('mmi-page')) return;
         scan();
         new MutationObserver(function (mutations) {
             mutations.forEach(function (m) {
                 const table = m.target instanceof Element ? m.target.closest('table') : null;
-                // A table whose rows were replaced (AJAX re-render) keeps its sort.
+                // A table whose rows its plugin re-renders (AJAX) keeps its sort.
                 if (table && !reordering && state.has(table) && m.target.closest('tbody')) resort.add(table);
             });
             schedule();

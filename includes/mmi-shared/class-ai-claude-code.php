@@ -192,6 +192,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			return $at && time() - $at < self::PAUSE_S ? $at : 0;
 		}
 
+		/** The chosen Claude model, or DEFAULT_MODEL when the saved one isn't in MODELS. */
 		public static function model(): string {
 			$model = (string) MMI_AI::get( self::OPT_MODEL, '' );
 			return isset( self::MODELS[ $model ] ) ? $model : self::DEFAULT_MODEL;
@@ -296,7 +297,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			);
 			$stdin = wp_json_encode( array( 'type' => 'user', 'message' => array( 'role' => 'user', 'content' => $content ) ) ) . "\n";
 			$r     = self::proc( $cmd, $stdin, $cwd, $timeout, $thinking );
-			@rmdir( $cwd ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			@rmdir( $cwd ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- best-effort removal of the empty per-call temp folder; a leftover is harmless
 
 			$out = null;
 			foreach ( explode( "\n", $r['stdout'] ) as $line ) {
@@ -346,8 +347,8 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			if ( ! is_resource( $proc ) ) {
 				return array( 'stdout' => '', 'stderr' => 'proc_open failed', 'rc' => -1 );
 			}
-			fwrite( $pipes[0], $stdin ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			fclose( $pipes[0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			fwrite( $pipes[0], $stdin ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- a proc_open() pipe, not a file; WP_Filesystem can't write to it
+			fclose( $pipes[0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- closes the proc_open() stdin pipe so the CLI sees end of input
 			stream_set_blocking( $pipes[1], false );
 			stream_set_blocking( $pipes[2], false );
 			$out      = array( 1 => '', 2 => '' );
@@ -366,11 +367,11 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 					break;
 				}
 				foreach ( $read as $pipe ) {
-					$out[ $pipe === $pipes[1] ? 1 : 2 ] .= (string) fread( $pipe, 65536 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+					$out[ $pipe === $pipes[1] ? 1 : 2 ] .= (string) fread( $pipe, 65536 ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- reads a proc_open() pipe, not a file
 				}
 			}
-			fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- proc_open() stdout pipe, not a file
+			fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- proc_open() stderr pipe, not a file
 			$rc = proc_close( $proc );
 			if ( $killed ) {
 				/* translators: %d: seconds */

@@ -36,6 +36,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Attachments', false ) ) {
 
 		private static bool $initialized = false;
 
+		/** Hooks the composer's search and new-coupon AJAX actions, once. */
 		public static function init(): void {
 			if ( self::$initialized ) {
 				return;
@@ -215,6 +216,7 @@ if ( ! class_exists( 'MMI_Order_Conversation_Attachments', false ) ) {
 			return $html === '' ? '' : ( $context === 'email' ? $html : '<div class="mmi-conv-cards">' . $html . '</div>' );
 		}
 
+		/** CSS for the attachment cards in staff and customer threads (the email copy is styled inline). */
 		public static function styles(): string {
 			return '.mmi-conv-cards{display:flex;flex-direction:column;gap:8px;margin-top:8px}'
 				. '.mmi-conv-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #dcdcde;border-radius:8px;background:#fff;color:inherit;text-decoration:none;max-width:420px}'
@@ -230,6 +232,10 @@ if ( ! class_exists( 'MMI_Order_Conversation_Attachments', false ) ) {
 
 		/* ── Composer AJAX ────── */
 
+		/**
+		 * The posted order, once the nonce and edit_shop_orders check pass.
+		 * Otherwise ends the request with a JSON error.
+		 */
 		private static function guard(): \WC_Order {
 			$order_id = absint( $_POST['order_id'] ?? 0 );
 			if ( ! check_ajax_referer( self::NONCE, 'nonce', false ) || ! current_user_can( 'edit_shop_orders' ) ) {

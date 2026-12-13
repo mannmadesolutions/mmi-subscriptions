@@ -40,11 +40,13 @@
             url: mmiGlobal.ajaxUrl,
             type: 'POST',
             data: ajaxData,
+            /** Runs options.onBeforeSend, if given. */
             beforeSend: function() {
                 if (typeof options.onBeforeSend === 'function') {
                     options.onBeforeSend();
                 }
             },
+            /** A wp_send_json_success() answer goes to onSuccess(data); a wp_send_json_error() one to onError (or an alert). */
             success: function(response) {
                 if (response.success) {
                     if (typeof options.onSuccess === 'function') {
@@ -60,6 +62,7 @@
                     }
                 }
             },
+            /** A failed request (network, HTTP error): onError gets "Request failed: …", or it's alerted. */
             error: function(xhr, status, error) {
                 console.error('MMI AJAX Request Failed:', status, error);
                 const errorMsg = 'Request failed: ' + (error || status);
@@ -69,6 +72,7 @@
                     alert(errorMsg);
                 }
             },
+            /** Runs options.onComplete after either outcome. */
             complete: function() {
                 if (typeof options.onComplete === 'function') {
                     options.onComplete();

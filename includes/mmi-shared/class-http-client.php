@@ -47,6 +47,14 @@ class HTTPClient
         return "Unexpected status {$code} for {$safe_url}: {$body}";
     }
 
+    /**
+     * GETs $url and returns the decoded JSON. XChange URLs get its browser-like
+     * headers, HTTP/1.1, Basic auth sent as CURLOPT_USERPWD and a throttle call;
+     * an XChange 200 reply carrying an "error" key is thrown (and penalized when
+     * it says "too frequent").
+     *
+     * @throws Exception On a transport error, a non-2xx status or invalid JSON.
+     */
     public function getJson(string $url, array $args = []): array
     {
         $args = array_merge([
@@ -122,6 +130,12 @@ class HTTPClient
         return $data;
     }
 
+    /**
+     * POSTs $body as JSON and returns the decoded JSON reply. Unlike getJson(), it
+     * makes no MMI_API_Throttler call, so a caller must throttle first.
+     *
+     * @throws Exception On a transport error, a non-2xx status or invalid JSON.
+     */
     public function postJson(string $url, array $body = [], array $args = []): array
     {
         $args = array_merge([
@@ -156,6 +170,12 @@ class HTTPClient
         return $data;
     }
 
+    /**
+     * PUTs $body as JSON and returns the decoded JSON reply. Unlike getJson(), it
+     * makes no MMI_API_Throttler call, so a caller must throttle first.
+     *
+     * @throws Exception On a transport error, a non-2xx status or invalid JSON.
+     */
     public function putJson(string $url, array $body = [], array $args = []): array
     {
         $args = array_merge([
@@ -191,6 +211,13 @@ class HTTPClient
         return $data;
     }
 
+    /**
+     * POSTs to Reverb's publish endpoint for one listing; $args carries the
+     * caller's auth headers. No MMI_API_Throttler call here, so a caller must
+     * throttle first.
+     *
+     * @throws Exception On a transport error, a non-2xx status or invalid JSON.
+     */
     public function publishListing(string $listingId, array $args = []): array
     {
         $url = "https://api.reverb.com/api/listings/{$listingId}/publish";

@@ -36,6 +36,7 @@ class MMI_License_Recheck {
 
 	/* ── 1. Push receiver ──────────────────────────────────────────────── */
 
+	/** Register POST /wp-json/mmi/license/recheck, the license server's push target. */
 	public static function register_route(): void {
 		register_rest_route( self::ROUTE_NAMESPACE, self::ROUTE, [
 			'methods'             => 'POST',
@@ -75,6 +76,11 @@ class MMI_License_Recheck {
 		return true;
 	}
 
+	/**
+	 * Accept a signed ping from the license server: refuse a reused nonce, then
+	 * queue one re-check of every cached license (coalesced to one per
+	 * COALESCE_SECONDS) to run after the 202 goes back.
+	 */
 	public static function handle_ping( WP_REST_Request $request ): WP_REST_Response {
 		// Signature, key id and timestamp window already enforced by
 		// verify_signature() (permission_callback); re-checked here so the
@@ -136,10 +142,12 @@ class MMI_License_Recheck {
 		return '';
 	}
 
+	/** The 403 error verify_signature() returns for any bad ping. */
 	private static function forbidden(): WP_Error {
 		return new WP_Error( 'mmi_license_recheck_forbidden', 'Forbidden.', [ 'status' => 403 ] );
 	}
 
+	/** A 403 response for a ping handle_ping() refuses (bad signature or reused nonce). */
 	private static function reject(): WP_REST_Response {
 		return new WP_REST_Response( [ 'accepted' => false ], 403 );
 	}

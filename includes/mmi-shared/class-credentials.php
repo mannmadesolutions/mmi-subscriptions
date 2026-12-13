@@ -39,14 +39,17 @@ class MMI_Credentials {
 
 	private static bool $warned = false;
 
+	/** True when a setting name (or an array key inside one) names a secret, per SECRET_KEY_PATTERN. */
 	public static function is_secret_key( string $key ): bool {
 		return (bool) preg_match( self::SECRET_KEY_PATTERN, $key );
 	}
 
+	/** True when the value is a string already encrypted by seal() (it starts with PREFIX). */
 	public static function is_sealed( $value ): bool {
 		return is_string( $value ) && strpos( $value, self::PREFIX ) === 0;
 	}
 
+	/** True when libsodium is loaded and key material can be read, so seal() and reveal() really encrypt. */
 	public static function available(): bool {
 		return function_exists( 'sodium_crypto_secretbox' ) && self::key_material() !== '';
 	}
@@ -95,6 +98,7 @@ class MMI_Credentials {
 		return self::walk( $key, $value, true );
 	}
 
+	/** The reverse of seal_setting(): decrypts the value, or its secret-named array keys. */
 	public static function reveal_setting( string $key, $value ) {
 		return self::walk( $key, $value, false );
 	}
@@ -104,6 +108,7 @@ class MMI_Credentials {
 		return self::seal_setting( $key, $value ) !== $value;
 	}
 
+	/** Seals or reveals every string under a secret name, recursing into arrays; non-secret values are returned untouched. */
 	private static function walk( string $key, $value, bool $seal ) {
 		if ( is_string( $value ) ) {
 			if ( ! self::is_secret_key( $key ) ) {

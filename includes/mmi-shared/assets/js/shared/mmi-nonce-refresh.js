@@ -39,6 +39,7 @@
 	const entries = {}; // action => { value, issuedAt, targets: [ [ object, key ] ] }
 	let inFlight = null;
 
+	/** Keeps target[key] fresh for this nonce action; the first watch seeds the action's value from it. */
 	function watch( action, target, key = FIELD ) {
 		if ( ! target || ! target[ key ] ) {
 			return;
@@ -53,10 +54,12 @@
 		target[ key ] = entry.value;
 	}
 
+	/** The action's current nonce, or '' when nothing watches it. */
 	function get( action ) {
 		return entries[ action ] ? entries[ action ].value : '';
 	}
 
+	/** Stores new values (action => nonce) for watched actions and writes them into every target. */
 	function apply( nonces ) {
 		Object.keys( nonces || {} ).forEach( ( action ) => {
 			const entry = entries[ action ];
@@ -90,6 +93,7 @@
 		return inFlight;
 	}
 
+	/** Promise of a nonce safe to send now: the stored one while it's under a quarter of its life old, else a refreshed one. */
 	function fresh( action ) {
 		const entry = entries[ action ];
 		if ( entry && Date.now() - entry.issuedAt < freshForMs ) {
@@ -106,6 +110,7 @@
 		} );
 	}
 
+	/** $.ajax with data.nonce filled in, resent once with a new nonce after a 403. A jQuery promise (.done/.fail/.always). */
 	function ajax( action, settings ) {
 		const opts = $.extend( { type: 'POST' }, settings );
 		const send = ( nonce ) => $.ajax( $.extend( {}, opts, { data: $.extend( {}, opts.data, { [ FIELD ]: nonce } ) } ) );
@@ -124,10 +129,12 @@
 		return result.promise();
 	}
 
+	/** ajax() as a POST of data to url. */
 	function post( action, url, data ) {
 		return ajax( action, { url, type: 'POST', data } );
 	}
 
+	/** fetch() POST of a FormData/URLSearchParams body with its nonce set, resent once with a new nonce after a 403. */
 	function fetchWithNonce( action, url, body, init = {} ) {
 		const send = ( nonce ) => {
 			body.set( FIELD, nonce );

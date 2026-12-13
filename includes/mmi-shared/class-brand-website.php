@@ -14,9 +14,9 @@
  * Reading never needs init(): get(), for_product() and host() work anywhere.
  *
  * Seams (neutral names, ADR-0012 addendum):
- *  - 'mmi_brand_website_legacy_keys'  term meta keys an older field used. get() falls
- *    back to them and clear() removes them too, so a cleared website can't come
- *    back from the old key. Default none.
+ *  - 'mmi_brand_website_legacy_keys'  other term meta keys that may hold a brand's
+ *    website. get() falls back to them and clear() removes them too, so a cleared
+ *    website can't come back from one of them. Default none.
  *  - 'mmi_brand_website_field_help'   the help line under the field.
  *  - 'mmi_brand_website_changed'      action( $term_id, $new, $old ) after a change
  *    made through set()/clear() or the field.
@@ -57,6 +57,7 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			add_action( 'edited_' . self::TAXONOMY, array( __CLASS__, 'save' ) );
 		}
 
+		/** True once init() has run in this request (the field is on the brand screens). */
 		public static function initialized(): bool {
 			return self::$initialized;
 		}
@@ -94,13 +95,13 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			return preg_match( '/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/', $host ) ? $url : '';
 		}
 
-		/** @return string[] older keys this value used to live under. */
+		/** @return string[] the fallback keys from 'mmi_brand_website_legacy_keys', never the shared key itself. */
 		public static function legacy_keys(): array {
 			$keys = apply_filters( 'mmi_brand_website_legacy_keys', array() );
 			return array_values( array_filter( array_map( 'strval', is_array( $keys ) ? $keys : array() ), static fn( $k ) => $k !== '' && $k !== self::KEY ) );
 		}
 
-		/** The brand's website, from the shared key, else an older key. '' when none. */
+		/** The brand's website, from the shared key, else a fallback key. '' when none. */
 		public static function get( int $term_id ): string {
 			if ( $term_id <= 0 ) {
 				return '';
@@ -154,7 +155,7 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			return $url;
 		}
 
-		/** Remove a brand's website, older keys included, so it can't come back from one. */
+		/** Remove a brand's website, fallback keys included, so it can't come back from one. */
 		public static function clear( int $term_id ): void {
 			$old = self::get( $term_id );
 			delete_term_meta( $term_id, self::KEY );
@@ -166,10 +167,12 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			}
 		}
 
+		/** The help line under the field, from 'mmi_brand_website_field_help'. */
 		private static function help(): string {
 			return (string) apply_filters( 'mmi_brand_website_field_help', __( "The brand's own website, for example the maker's home page.", 'mmi-shared' ) );
 		}
 
+		/** The empty website field on the Add brand form, with its nonce. */
 		public static function add_field(): void {
 			?>
 			<div class="form-field">
@@ -181,6 +184,7 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			<?php
 		}
 
+		/** The website field on the Edit brand screen, filled with the current value. */
 		public static function edit_field( $term ): void {
 			$term_id = $term instanceof WP_Term ? (int) $term->term_id : 0;
 			?>
@@ -195,6 +199,10 @@ if ( ! class_exists( 'MMI_Brand_Website' ) ) :
 			<?php
 		}
 
+		/**
+		 * Saves the field when a brand is created or edited. An empty box clears the
+		 * website; a value that isn't a web address leaves the saved one alone.
+		 */
 		public static function save( int $term_id ): void {
 			if ( ! isset( $_POST[ self::NONCE ] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ self::NONCE ] ) ), self::ACTION ) ) {
 				return;

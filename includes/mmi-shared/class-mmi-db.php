@@ -13,23 +13,25 @@
  * an activation hook, so a site where no activation hook has run still gets
  * them.
  *
- * Replaces wp_options and WP transients for mmi-admin's data.
- * All storage is in dedicated custom tables prefixed with {wpdb->prefix}mmi_vip_*.
+ * Holds the import pipeline's data in dedicated tables prefixed
+ * {wpdb->prefix}mmi_vip_*, instead of wp_options and WP transients.
  *
- * Active tables (Step-D consolidation — 5 tables):
- *   mmi_vip_settings        — generic key/value settings (replaces wp_options for scalar mmi_ keys;
- *                             also stores primary-key config and csv-mapping blobs after Step D)
- *   mmi_vip_profiles        — import profiles list (field_mappings LONGTEXT column added in Step D)
+ * Tables created here:
+ *   mmi_vip_settings        — generic key/value settings for scalar mmi_ keys, plus
+ *                             primary-key config and csv-mapping blobs
+ *   mmi_vip_profiles        — import profiles, with each profile's field_mappings (LONGTEXT)
  *   mmi_vip_import_history  — import run history records
  *   mmi_vip_job_state       — transient-like short-lived job state & locks
  *   mmi_vip_tax_mappings    — per-supplier taxonomy term mappings
+ *   mmi_vip_import_field_change_items — per-product rows behind Import Results' field changes
  *
- * Retired tables (data migrated; no longer created on fresh installs):
- *   mmi_vip_field_mappings  — folded into mmi_vip_profiles.field_mappings
- *   mmi_vip_primary_keys    — folded into mmi_vip_settings (key: mmi_vip_primary_key_{id}_{type})
- *   mmi_vip_activities      — methods now log to MMI_Logger / read from import_history
- *   mmi_vip_csv_mappings    — folded into mmi_vip_settings (key: mmi_vip_csv_mappings_{id})
- *   mmi_vip_import_field_stats — no-op (field-level stats not stored)
+ * Tables this class never creates, read only to carry an older site's data over
+ * (migrate_legacy_tables() and the read fallbacks):
+ *   mmi_vip_field_mappings  — its data belongs in mmi_vip_profiles.field_mappings
+ *   mmi_vip_primary_keys    — its data belongs in mmi_vip_settings (key: mmi_vip_primary_key_{id}_{type})
+ *   mmi_vip_activities      — activity is logged to MMI_Logger / read from import_history
+ *   mmi_vip_csv_mappings    — its data belongs in mmi_vip_settings (key: mmi_vip_csv_mappings_{id})
+ *   mmi_vip_import_field_stats — field-level stats are not stored; its methods are no-ops
  *
  * @package MannMade\SharedLib
  */
@@ -69,60 +71,70 @@ class MMI_DB {
 	// Table name helpers
 	// ---------------------------------------------------------------------------
 
+	/** wp_mmi_vip_settings, after making sure every active table exists (as every *_table() helper does). */
 	public static function settings_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_settings';
 	}
 
+	/** wp_mmi_vip_field_mappings: never created, read only to carry an older site's field mappings over. */
 	public static function field_mappings_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_field_mappings';
 	}
 
+	/** wp_mmi_vip_profiles: import profiles and their field mappings. */
 	public static function profiles_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_profiles';
 	}
 
+	/** wp_mmi_vip_primary_keys: never created, read only to carry an older site's primary keys over. */
 	public static function primary_keys_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_primary_keys';
 	}
 
+	/** wp_mmi_vip_import_history: one row per import run. */
 	public static function import_history_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_import_history';
 	}
 
+	/** wp_mmi_vip_job_state: short-lived job state and locks with an expiry. */
 	public static function job_state_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_job_state';
 	}
 
+	/** wp_mmi_vip_activities: never created; activity goes to MMI_Logger and import history. */
 	public static function activities_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_activities';
 	}
 
+	/** wp_mmi_vip_csv_mappings: never created, read only to carry an older site's CSV mappings over. */
 	public static function csv_mappings_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_csv_mappings';
 	}
 
+	/** wp_mmi_vip_tax_mappings: per-supplier taxonomy term mappings. */
 	public static function tax_mappings_table(): string {
 		global $wpdb;
 		self::ensure_tables();
 		return $wpdb->prefix . 'mmi_vip_tax_mappings';
 	}
 
+	/** wp_mmi_vip_import_field_stats: never created; field-level stats are not stored. */
 	public static function import_field_stats_table(): string {
 		global $wpdb;
 		self::ensure_tables();
@@ -166,8 +178,8 @@ class MMI_DB {
 			PRIMARY KEY (setting_key)
 		) $charset_collate;" );
 
-		// Retired tables — field_mappings_table is no longer created on fresh installs.
-		// Existing installs retain the table (migration reads from it during transition).
+		// mmi_vip_field_mappings is not created: field mappings live in the profiles
+		// table below. A site that still has it keeps it, and migrate_legacy_tables() reads it.
 
 		$profiles_table = self::profiles_table();
 		dbDelta( "CREATE TABLE IF NOT EXISTS $profiles_table (
@@ -206,7 +218,7 @@ class MMI_DB {
 				DB_NAME, $profiles_table, $col_name
 			) );
 			if ( empty( $exists ) ) {
-				$wpdb->query( "ALTER TABLE $profiles_table ADD COLUMN $col_def" ); // phpcs:ignore WordPress.DB.PreparedSQL
+				$wpdb->query( "ALTER TABLE $profiles_table ADD COLUMN $col_def" ); // phpcs:ignore WordPress.DB.PreparedSQL -- table name and column definition are this method's own literals; DDL can't take placeholders
 			}
 		}
 
@@ -219,12 +231,12 @@ class MMI_DB {
 			DB_NAME, $profiles_table, 'data_type_direction'
 		) );
 		if ( empty( $index_exists ) ) {
-			$wpdb->query( "ALTER TABLE $profiles_table ADD KEY data_type_direction (data_type, direction)" ); // phpcs:ignore WordPress.DB.PreparedSQL
+			$wpdb->query( "ALTER TABLE $profiles_table ADD KEY data_type_direction (data_type, direction)" ); // phpcs:ignore WordPress.DB.PreparedSQL -- fixed DDL on this class's own table; no input
 		}
 
-		// Retired tables — primary_keys, activities, csv_mappings, import_field_stats
-		// are no longer created on fresh installs. Data was migrated to vip_settings
-		// and vip_profiles.field_mappings by migrate_legacy_tables() below.
+		// primary_keys, activities, csv_mappings and import_field_stats are not created:
+		// their data lives in vip_settings and vip_profiles.field_mappings, where
+		// migrate_legacy_tables() below moves it from a site that still has them.
 
 		$history_table = self::import_history_table();
 		dbDelta( "CREATE TABLE IF NOT EXISTS $history_table (
@@ -306,7 +318,7 @@ class MMI_DB {
 			KEY created_at (created_at)
 		) $charset_collate;" );
 
-		// One-time migration: move data out of retired tables.
+		// One-time migration: move data out of the tables listed above that aren't created.
 		self::migrate_legacy_tables();
 	}
 
@@ -332,7 +344,7 @@ class MMI_DB {
 			return;
 		}
 
-		$wpdb->query( "ALTER TABLE $table MODIFY source_value VARCHAR(500) NOT NULL COLLATE utf8mb4_bin" ); // phpcs:ignore WordPress.DB.PreparedSQL
+		$wpdb->query( "ALTER TABLE $table MODIFY source_value VARCHAR(500) NOT NULL COLLATE utf8mb4_bin" ); // phpcs:ignore WordPress.DB.PreparedSQL -- fixed DDL on the table name from tax_mappings_table(); no input
 	}
 
 	/**
@@ -455,11 +467,12 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Table consolidation migration (Step D)
+	// Table consolidation migration
 	// ---------------------------------------------------------------------------
 
 	/**
-	 * One-time migration: move data from retired tables into consolidated storage.
+	 * One-time migration: move data from the tables this class no longer creates
+	 * into vip_settings and vip_profiles.field_mappings.
 	 *
 	 * Runs automatically from maybe_create_tables(); guarded by a flag so it only
 	 * ever executes once per installation.
@@ -617,15 +630,15 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Field Mappings API  (Step D: reads/writes profiles.field_mappings column)
+	// Field Mappings API  (reads/writes the profiles.field_mappings column)
 	// ---------------------------------------------------------------------------
 
 	/**
 	 * Get all field mappings for a profile.
 	 *
 	 * Reads from the field_mappings column on wp_mmi_vip_profiles.
-	 * Falls back to the legacy wp_mmi_vip_field_mappings table if the profile row
-	 * does not yet have a value (covers the window before migrate_legacy_tables runs).
+	 * Falls back to the wp_mmi_vip_field_mappings table when the profile row has
+	 * no value, for a site whose migrate_legacy_tables() hasn't run.
 	 *
 	 * @param  string $profile_id Profile ID ('default' or custom).
 	 * @return array
@@ -647,7 +660,7 @@ class MMI_DB {
 			return is_array( $decoded ) ? $decoded : [];
 		}
 
-		// Fallback: check legacy table (exists on upgraded installs before migration runs).
+		// Fallback: the field_mappings table, on a site that has it and hasn't migrated it.
 		$legacy = self::field_mappings_table();
 		$legacy_row = $wpdb->get_row(
 			$wpdb->prepare( "SELECT mappings FROM $legacy WHERE profile_id = %s", $profile_id ),
@@ -671,13 +684,10 @@ class MMI_DB {
 	 * exists yet (set_profiles() only runs once, at the final "Create
 	 * Profile" click) — a bare $wpdb->update() against a nonexistent
 	 * profile_id matches 0 rows, and $wpdb->update() returns int 0 (not
-	 * false) for "matched nothing," which the old `!== false` check here
-	 * treated as success. Every field-mapping edit made while creating a
-	 * profile was silently discarded: the browser showed "✓ Saved," but
-	 * nothing was ever written, and the profile that finally got created a
-	 * moment later fell back to the plugin's static defaults — the same
-	 * defaults every other new profile falls back to, which is what made the
-	 * loss look like "all profiles share one global config."
+	 * false) for "matched nothing," which a `!== false` check reads as
+	 * success. The browser would show "✓ Saved" with nothing written, and the
+	 * new profile would fall back to the plugin's static defaults, looking
+	 * as if all profiles shared one global config.
 	 *
 	 * Creating a placeholder row here (profile_name defaults to $profile_id)
 	 * is safe: set_profiles()'s own INSERT ... ON DUPLICATE KEY UPDATE never
@@ -929,8 +939,10 @@ class MMI_DB {
 	}
 
 	/**
-	 * Migrate existing profiles to have an explicit import_mode, derived from
-	 * their legacy allow_create_products setting. Safe to call repeatedly.
+	 * Gives a profile with no import_mode one derived from its
+	 * mmi_vip_import_allow_create_products[_{id}] setting, when that setting
+	 * exists. Profiles that already have a mode are left alone. Safe to call
+	 * repeatedly.
 	 */
 	public static function migrate_profiles_to_modes(): void {
 		global $wpdb;
@@ -947,7 +959,7 @@ class MMI_DB {
 
 			$profile_id = $row['profile_id'];
 
-			// Read the legacy per-profile setting.
+			// The per-profile allow-create setting that import_mode stands in for.
 			$option_key    = $profile_id === 'default'
 				? 'mmi_vip_import_allow_create_products'
 				: 'mmi_vip_import_allow_create_products_' . $profile_id;
@@ -980,15 +992,15 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Primary Keys API  (Step D: reads/writes vip_settings)
+	// Primary Keys API  (reads/writes vip_settings)
 	// ---------------------------------------------------------------------------
 
 	/**
 	 * Get a primary key value for a supplier.
 	 *
 	 * Reads from vip_settings (key: mmi_vip_primary_key_{supplier_id}_{key_type}).
-	 * Falls back to the legacy wp_mmi_vip_primary_keys table during the transition
-	 * window before migrate_legacy_tables() has run.
+	 * Falls back to the wp_mmi_vip_primary_keys table, for a site that has it
+	 * and whose migrate_legacy_tables() hasn't run.
 	 *
 	 * @param  string $supplier_id Supplier ID.
 	 * @param  string $key_type    'source' or 'wc'.
@@ -1003,7 +1015,7 @@ class MMI_DB {
 			return (string) $value;
 		}
 
-		// Fallback: legacy table (exists on upgraded installs before migration ran).
+		// Fallback: the primary_keys table, on a site that has it and hasn't migrated it.
 		global $wpdb;
 		$legacy = self::primary_keys_table();
 		$legacy_val = $wpdb->get_var(
@@ -1112,7 +1124,8 @@ class MMI_DB {
 	/**
 	 * Append a single import history entry.
 	 *
-	 * Accepts both the new schema format and the legacy wp_options serialized array format.
+	 * Accepts the table's own column names, or the wp_options-era array keys
+	 * (supplier, date, created, failed) as alternatives.
 	 *
 	 * @param  array $entry Entry data.
 	 * @return bool
@@ -1303,17 +1316,16 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Recent Activities API  (Step D: redirected to import_history / MMI_Logger)
+	// Recent Activities API  (reads import_history, writes to MMI_Logger)
 	// ---------------------------------------------------------------------------
 
 	/**
 	 * Get the most recent activity entries, newest first.
 	 *
-	 * Step D: the dedicated activities table is retired.  This method now reads
-	 * from wp_mmi_vip_import_history and returns rows shaped to match the
-	 * activity record format (activity_type, message, created_at, context) so
-	 * existing callers (ProcessLogController, class-product-importer-ui) receive
-	 * compatible data without any caller changes.
+	 * Reads wp_mmi_vip_import_history (there is no activities table) and
+	 * returns rows in the activity record shape (activity_type, message,
+	 * created_at, context) that callers such as ProcessLogController and
+	 * class-product-importer-ui expect.
 	 *
 	 * @param  int $limit Maximum rows to return.
 	 * @return array
@@ -1415,9 +1427,8 @@ class MMI_DB {
 	/**
 	 * Append an activity log entry.
 	 *
-	 * Step D: the activities table is retired. This method now routes the event
-	 * to MMI_Logger so it still appears in log files without writing to a DB
-	 * table. The return value is always true so callers behave identically.
+	 * Sends the event to MMI_Logger (there is no activities table), so it
+	 * appears in the log files. Always returns true.
 	 *
 	 * @param  string $type    Activity type (e.g. 'import', 'fetch', 'error').
 	 * @param  string $message Human-readable message.
@@ -1437,15 +1448,15 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// CSV Mappings API  (Step D: reads/writes vip_settings)
+	// CSV Mappings API  (reads/writes vip_settings)
 	// ---------------------------------------------------------------------------
 
 	/**
 	 * Get CSV column mappings for a supplier.
 	 *
-	 * Step D: reads from vip_settings (key: mmi_vip_csv_mappings_{supplier_id}).
-	 * Falls back to the legacy wp_mmi_vip_csv_mappings table during the migration
-	 * window before migrate_legacy_tables() has run.
+	 * Reads from vip_settings (key: mmi_vip_csv_mappings_{supplier_id}).
+	 * Falls back to the wp_mmi_vip_csv_mappings table, for a site that has it
+	 * and whose migrate_legacy_tables() hasn't run.
 	 *
 	 * @param  string $supplier_id Supplier ID.
 	 * @return array
@@ -1462,7 +1473,7 @@ class MMI_DB {
 			return is_array( $decoded ) ? $decoded : [];
 		}
 
-		// Fallback: legacy table.
+		// Fallback: the csv_mappings table, on a site that has it and hasn't migrated it.
 		global $wpdb;
 		$legacy = self::csv_mappings_table();
 		$row    = $wpdb->get_row(
@@ -1481,7 +1492,7 @@ class MMI_DB {
 	/**
 	 * Save CSV column mappings for a supplier.
 	 *
-	 * Step D: writes to vip_settings (key: mmi_vip_csv_mappings_{supplier_id}).
+	 * Writes to vip_settings (key: mmi_vip_csv_mappings_{supplier_id}).
 	 *
 	 * @param  string $supplier_id Supplier ID.
 	 * @param  array  $mappings    Mappings array.
@@ -1493,26 +1504,26 @@ class MMI_DB {
 	}
 
 	// ---------------------------------------------------------------------------
-	// Import Field Stats API  (Step D: no-op — table retired)
+	// Import Field Stats API  (no-op: field-level stats are not stored)
 	// ---------------------------------------------------------------------------
 
 	/**
 	 * Persist per-field change stats for a completed import run.
 	 *
-	 * Step D: the import_field_stats table is retired.  This method is a no-op
-	 * so callers (ProductImportController) continue to work without changes.
+	 * A no-op: field-level stats have no table. ProductImportController still
+	 * calls it; the per-product detail lives in import_field_change_items.
 	 *
 	 * @param int   $run_id ID from wp_mmi_vip_import_history.
 	 * @param array $stats  Nested stats array (ignored).
 	 */
 	public static function save_import_field_stats( int $run_id, array $stats ): void {
-		// No-op: field-level stats are no longer persisted to a dedicated table.
+		// No-op: field-level stats are not persisted.
 	}
 
 	/**
 	 * Get field-level change stats for a single import run.
 	 *
-	 * Step D: always returns an empty array since the backing table is retired.
+	 * Always an empty array: field-level stats are not stored.
 	 *
 	 * @param  int $run_id
 	 * @return array
@@ -1524,8 +1535,7 @@ class MMI_DB {
 	/**
 	 * Aggregate field change trends across the last $limit import runs.
 	 *
-	 * Step D: always returns the empty chart structure since the backing table
-	 * is retired.
+	 * Always the empty chart structure: field-level stats are not stored.
 	 *
 	 * @param  int $limit Number of recent runs (ignored).
 	 * @return array
@@ -1673,10 +1683,10 @@ class MMI_DB {
 		$sql .= ' ORDER BY source_field ASC, source_value ASC';
 
 		if ( $params ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the WHERE clauses are fixed "col = %s" strings; every value is bound here.
 			$rows = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
 		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no filters given, so the query is the table name and a fixed ORDER BY.
 			$rows = $wpdb->get_results( $sql, ARRAY_A );
 		}
 

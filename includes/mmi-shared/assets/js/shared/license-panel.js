@@ -18,10 +18,12 @@
 		message: '.mmi-license-form-message',
 	};
 
+	/** Disables the form's submit button and shows its spinner while a request runs. */
 	function setBusy( $form, busy ) {
 		$form.find( 'button[type="submit"]' ).prop( 'disabled', busy ).toggleClass( 'mmi-is-loading', busy );
 	}
 
+	/** Shows text in the form's message line, styled as an error or a success. */
 	function showMessage( $form, text, isError ) {
 		$form.find( SELECTORS.message )
 			.text( text )

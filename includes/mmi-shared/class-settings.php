@@ -27,6 +27,7 @@ class MMI_Settings {
 	private static ?string $table = null;
 	private static bool $table_ensured = false;
 
+	/** The wp_mmi table name, creating the table first if this site doesn't have it yet. */
 	private static function table(): string {
 		if ( self::$table === null ) {
 			global $wpdb;
@@ -96,6 +97,11 @@ class MMI_Settings {
 
 	/* ── Tab derivation ────────────────────────────────────────────── */
 
+	/**
+	 * The tab_name a key is stored under when set() writes it fresh: the first
+	 * matching prefix's tab, else 'Settings'. Raw SQL against wp_mmi derives
+	 * tab_name with this too.
+	 */
 	public static function tab_from_key( string $key ): string {
 		$prefixes = array(
 			'mmi_cf_'         => 'CloudFlare',
@@ -125,6 +131,11 @@ class MMI_Settings {
 
 	/* ── Core API ──────────────────────────────────────────────────── */
 
+	/**
+	 * The stored value (secrets decrypted), or $default when the key was never
+	 * written. Cached for the request. A key still in wp_options is moved into
+	 * wp_mmi on first read.
+	 */
 	public static function get( string $key, $default = false ) {
 		if ( ! isset( self::$NOT_FOUND ) ) {
 			self::$NOT_FOUND = new stdClass();
@@ -162,6 +173,12 @@ class MMI_Settings {
 		return $default;
 	}
 
+	/**
+	 * Stores a value, encrypting secret-named values. A key that already has a
+	 * row keeps its tab; a new one goes under tab_from_key().
+	 *
+	 * @return bool False only when the database write failed.
+	 */
 	public static function set( string $key, $value ): bool {
 		global $wpdb;
 
@@ -194,6 +211,7 @@ class MMI_Settings {
 		return class_exists( 'MMI_Credentials' ) ? MMI_Credentials::seal_setting( $key, $value ) : $value;
 	}
 
+	/** The reverse of seal(): decrypts a secret-named value as it is read. */
 	private static function reveal( string $key, $value ) {
 		return class_exists( 'MMI_Credentials' ) ? MMI_Credentials::reveal_setting( $key, $value ) : $value;
 	}
@@ -230,6 +248,7 @@ class MMI_Settings {
 		return $sealed;
 	}
 
+	/** Removes the key's row; true when a row was deleted. */
 	public static function delete( string $key ): bool {
 		global $wpdb;
 		unset( self::$cache[ $key ] );
@@ -238,6 +257,10 @@ class MMI_Settings {
 
 	/* ── Bulk helpers ──────────────────────────────────────────────── */
 
+	/**
+	 * Every setting stored under $tab, decrypted, as field_name => value; also
+	 * warms the request cache.
+	 */
 	public static function get_tab( string $tab ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results(
@@ -255,6 +278,7 @@ class MMI_Settings {
 		return $result;
 	}
 
+	/** Deletes every row under $tab and drops cached keys whose derived tab is $tab. */
 	public static function delete_tab( string $tab ): void {
 		global $wpdb;
 		$wpdb->delete( self::table(), array( 'tab_name' => $tab ), array( '%s' ) );
@@ -265,6 +289,7 @@ class MMI_Settings {
 		}
 	}
 
+	/** Loads many keys in one query into the request cache, so later get() calls on them make no query. */
 	public static function preload( array $keys ): void {
 		if ( empty( $keys ) ) {
 			return;
@@ -272,7 +297,7 @@ class MMI_Settings {
 		global $wpdb;
 		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
 		$rows         = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders holds one %s per key, all passed to prepare() below.
 			$wpdb->prepare(
 				'SELECT field_name, field_value FROM ' . self::table() . " WHERE field_name IN ($placeholders)",
 				...$keys
@@ -292,6 +317,7 @@ class MMI_Settings {
 		}
 	}
 
+	/** Empties the request cache, so the next get() reads the table again. */
 	public static function clear_cache(): void {
 		self::$cache = array();
 	}

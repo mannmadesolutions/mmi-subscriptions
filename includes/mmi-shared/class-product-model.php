@@ -93,6 +93,7 @@ class MMI_Product extends MMI_Model {
 		}
 	}
 
+	/** The products table name, creating the table first if this site doesn't have it yet. */
 	protected static function get_table_name() {
 		self::maybe_create_table();
 		return parent::get_table_name();
@@ -126,6 +127,7 @@ class MMI_Product extends MMI_Model {
 		return static::find_one_by( array( 'gmc_offer_id' => $gmc_id ) );
 	}
 
+	/** The linked WooCommerce product, or null/false when there is no post_id or it no longer exists. */
 	public function get_wc_product() {
 		if ( ! $this->post_id ) {
 			return null;
@@ -134,6 +136,7 @@ class MMI_Product extends MMI_Model {
 		return wc_get_product( $this->post_id );
 	}
 
+	/** True when the row was never sent to Reverb or changed since it last was. */
 	public function needs_reverb_sync() {
 		if ( ! $this->reverb_last_sync ) {
 			return true;
@@ -145,6 +148,7 @@ class MMI_Product extends MMI_Model {
 		return $updated_at > $last_sync;
 	}
 
+	/** True when the row was never sent to Google Merchant Center or changed since it last was. */
 	public function needs_gmc_sync() {
 		if ( ! $this->gmc_last_sync ) {
 			return true;
@@ -156,6 +160,12 @@ class MMI_Product extends MMI_Model {
 		return $updated_at > $last_sync;
 	}
 
+	/**
+	 * Up to $limit rows never synced to $sync_type, or changed since, newest change first.
+	 *
+	 * @param string $sync_type 'reverb', or anything else for Google Merchant Center.
+	 * @return static[]
+	 */
 	public static function needs_sync( $sync_type = 'reverb', $limit = 50 ) {
 		global $wpdb;
 		$table = static::get_table_name();
@@ -178,6 +188,7 @@ class MMI_Product extends MMI_Model {
 		);
 	}
 
+	/** Creates or refreshes the row for a WooCommerce product from its SKU and meta; false when the product doesn't exist. */
 	public static function sync_from_wc_product( $product_id ) {
 		$product = wc_get_product( $product_id );
 

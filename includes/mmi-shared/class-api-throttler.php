@@ -107,16 +107,25 @@ class MMI_API_Throttler {
 
 	/* ── Transient key helpers ───────────────────────────────────────────── */
 
+	/** Transient holding the time (ms) of the last call to $api. */
 	private static function last_call_key( string $api ): string {
 		return 'mmi_throttle_last_' . $api;
 	}
 
+	/** Transient holding the extra gap (ms) added after a rate-limit reply. */
 	private static function penalty_key( string $api ): string {
 		return 'mmi_throttle_penalty_' . $api;
 	}
 
 	/* ── Public API ──────────────────────────────────────────────────────── */
 
+	/**
+	 * Sleeps until $api's minimum gap (plus any penalty, plus up to 10% jitter)
+	 * has passed since its last call, then stamps this call. Call it right before
+	 * every outbound request to that API.
+	 *
+	 * @param array $opts Overrides for the profile (min_gap_ms, transient_ttl, …).
+	 */
 	public static function throttle( string $api, array $opts = array() ): void {
 		$profile  = self::resolve_profile( $api, $opts );
 		$last_key = self::last_call_key( $api );
@@ -147,6 +156,11 @@ class MMI_API_Throttler {
 		set_transient( $last_key, self::now_ms(), $profile['transient_ttl'] );
 	}
 
+	/**
+	 * Adds a penalty to $api's gap after a rate-limit reply: Retry-After plus 10%
+	 * when given, otherwise double the current penalty (starting at backoff_ms,
+	 * capped at max_backoff_ms).
+	 */
 	public static function penalize( string $api, int $retry_after_s = 0 ): void {
 		$profile = self::resolve_profile( $api, array() );
 		$pen_key = self::penalty_key( $api );
@@ -172,10 +186,12 @@ class MMI_API_Throttler {
 		);
 	}
 
+	/** Drops $api's penalty; call() does this after a 2xx reply. */
 	public static function clear_penalty( string $api ): void {
 		delete_transient( self::penalty_key( $api ) );
 	}
 
+	/** How many ms throttle() would wait for $api right now, without waiting or stamping. */
 	public static function wait_ms( string $api, array $opts = array() ): int {
 		$profile = self::resolve_profile( $api, $opts );
 
@@ -190,6 +206,12 @@ class MMI_API_Throttler {
 		return $elapsed_ms >= $min_gap_ms ? 0 : ( $min_gap_ms - $elapsed_ms );
 	}
 
+	/**
+	 * Runs $fn (which returns a wp_remote_* response) under throttle(), retrying
+	 * up to $max_retries times on a 429 with a penalty each time.
+	 *
+	 * @return array|WP_Error The response, its WP_Error, or rate_limit_exceeded after the last 429.
+	 */
 	public static function call( string $api, callable $fn, int $max_retries = 3 ) {
 		$attempts = 0;
 
@@ -232,10 +254,12 @@ class MMI_API_Throttler {
 
 	/* ── Private helpers ─────────────────────────────────────────────────── */
 
+	/** Current time in milliseconds. */
 	private static function now_ms(): int {
 		return (int) round( microtime( true ) * 1000 );
 	}
 
+	/** $api's KNOWN_APIS profile (or a 1 s default for an unknown key) with $opts merged over it. */
 	private static function resolve_profile( string $api, array $opts ): array {
 		$defaults = self::KNOWN_APIS[ $api ] ?? array(
 			'min_gap_ms'     => 1000,

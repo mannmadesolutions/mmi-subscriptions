@@ -179,6 +179,7 @@ class MMI_License_UI {
 		echo '</div></div>';
 	}
 
+	/** License-key field and Activate button; license-panel.js posts it to ajax_activate(). */
 	private static function render_activate_form( string $plugin_slug, string $nonce ): void {
 		?>
 		<form class="mmi-license-activate-form" data-mmi-license-slug="<?php echo esc_attr( $plugin_slug ); ?>" data-mmi-license-nonce="<?php echo esc_attr( $nonce ); ?>">
@@ -191,6 +192,7 @@ class MMI_License_UI {
 		<?php
 	}
 
+	/** Deactivate button; license-panel.js posts it to ajax_deactivate(). */
 	private static function render_deactivate_form( string $plugin_slug, string $nonce ): void {
 		?>
 		<form class="mmi-license-deactivate-form" data-mmi-license-slug="<?php echo esc_attr( $plugin_slug ); ?>" data-mmi-license-nonce="<?php echo esc_attr( $nonce ); ?>">
@@ -232,12 +234,14 @@ class MMI_License_UI {
 		return '';
 	}
 
+	/** Where "Buy a License" goes: the plugin's mannmade.us page, filterable by mmi_license_purchase_url. */
 	private static function purchase_url( string $plugin_slug ): string {
 		return apply_filters( 'mmi_license_purchase_url', 'https://mannmade.us/plugins/' . $plugin_slug . '/', $plugin_slug );
 	}
 
 	/* ── AJAX ──────────────────────────────────────────────────────────── */
 
+	/** AJAX: activate the posted key for the posted plugin slug (manage_options + nonce). */
 	public static function ajax_activate(): void {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
@@ -268,6 +272,10 @@ class MMI_License_UI {
 		wp_send_json_success( [ 'message' => __( 'License activated.', 'mmi-shared' ) ] );
 	}
 
+	/**
+	 * AJAX: deactivate the plugin's cached key on the license server, or just
+	 * clear the local cache when no key is stored (manage_options + nonce).
+	 */
 	public static function ajax_deactivate(): void {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
@@ -301,6 +309,7 @@ class MMI_License_UI {
 		return $key === '' ? '' : '…' . substr( $key, -4 );
 	}
 
+	/** Write a license event to MMI_Audit_Log when the audit log is loaded. */
 	private static function audit( string $action, string $scope, string $outcome, array $details = [] ): void {
 		if ( ! class_exists( 'MMI_Audit_Log' ) ) {
 			return;

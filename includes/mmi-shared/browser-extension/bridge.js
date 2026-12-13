@@ -9,7 +9,8 @@
  * handler gets the page's message and the bridge's helpers ({ post, ask }). Only messages from this same page are taken.
  *
  * After the extension is installed, updated or reloaded, the service worker puts this script back into the page
- * (Chrome leaves the old copy cut off from the extension): the old copy stops answering, the new one announces itself.
+ * (Chrome cuts the copy already there off from the extension): that copy stops answering, and the new one announces
+ * itself.
  */
 ( function () {
 	'use strict';
@@ -34,6 +35,7 @@
 	const handlers = new Map();
 	window.__mmiExtBridge = { on: ( op, fn ) => handlers.set( String( op ), fn ), post, ask, connectPage: CONNECT_PAGE };
 
+	/** Tells the page the extension is here, with its status (connected, user, parts): the 'here' message. */
 	async function announce() {
 		const s = await ask( { type: 'status' } );
 		if ( s ) {

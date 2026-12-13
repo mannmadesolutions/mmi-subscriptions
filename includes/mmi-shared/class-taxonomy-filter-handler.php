@@ -4,9 +4,9 @@
  * widget (js/shared/taxonomy-filter.js, window.mmiTaxonomyFilters). Registers
  * the generic `mmi_get_taxonomy_terms` AJAX action the widget posts to;
  * without it every taxonomy filter dropdown built on the widget silently
- * returns nothing. (mmi-data-pipeline's
- * `ImportSettingsController::get_taxonomy_terms()` uses a differently named
- * endpoint so the two never collide.) Its only current consumer is
+ * returns nothing. (mmi-data-pipeline's ImportSettingsController.php answers
+ * its own `mmi_pipeline_get_taxonomy_terms` action, so the two never
+ * collide.) Its only current consumer is
  * mmi-reverb-integration's Products tab (Brand/Category/Distribution
  * filters); it sits in the shared library, like
  * MMI_WC_Product_Filter_Handler, so a second consumer can use it directly.

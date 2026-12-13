@@ -45,6 +45,7 @@
 	/** Staff text an improvement replaced, per panel, for Undo. */
 	const undos = new WeakMap();
 
+	/** POSTs an AJAX action for the panel's order with its nonce (nonceKey picks a data-* nonce); resolves with the answer's data, rejects with its message. */
 	function post( action, panel, data, nonceKey ) {
 		const body = new FormData();
 		body.append( 'action', action );
@@ -61,6 +62,7 @@
 			} );
 	}
 
+	/** A new element: attrs set as attributes (text → textContent; false/null skipped, true → empty), kids appended. */
 	function el( tag, attrs, ...kids ) {
 		const node = document.createElement( tag );
 		Object.entries( attrs || {} ).forEach( ( [ k, v ] ) => {
@@ -74,10 +76,12 @@
 		return node;
 	}
 
+	/** The panel's status line. */
 	function setStatus( panel, text ) {
 		panel.querySelector( SELECTORS.status ).textContent = text || '';
 	}
 
+	/** Disables Send and the AI button while a request runs. */
 	function busy( panel, on ) {
 		panel.querySelectorAll( `${ SELECTORS.send }, ${ SELECTORS.draft }` ).forEach( ( b ) => {
 			b.disabled = on;
@@ -86,6 +90,7 @@
 
 	/* ── Attachments (chips) ────── */
 
+	/** The panel's pending attachments (created empty on first use). */
 	function list( panel ) {
 		if ( ! pending.has( panel ) ) {
 			pending.set( panel, [] );
@@ -93,6 +98,7 @@
 		return pending.get( panel );
 	}
 
+	/** Draws the pending attachments as chips with a remove button each; the box hides when there are none. */
 	function renderChips( panel ) {
 		const box = panel.querySelector( SELECTORS.chips );
 		const items = list( panel );
@@ -104,6 +110,7 @@
 		) ) );
 	}
 
+	/** Adds a picked product or coupon as an attachment, unless it's already there or the limit is reached. */
 	function addChip( panel, row ) {
 		const items = list( panel );
 		if ( items.some( ( x ) => x.type === row.type && Number( x.id ) === Number( row.id ) ) ) {
@@ -120,11 +127,13 @@
 
 	/* ── Tools pane (search, new coupon) ────── */
 
+	/** Hides the tools pane and marks every tool button collapsed. */
 	function closePane( panel ) {
 		panel.querySelector( SELECTORS.pane ).hidden = true;
 		panel.querySelectorAll( SELECTORS.tool ).forEach( ( b ) => b.setAttribute( 'aria-expanded', 'false' ) );
 	}
 
+	/** Opens the tools pane for a tool (product or coupon search) and lists its first results; the same tool again closes it. */
 	function openPane( panel, tool ) {
 		const pane = panel.querySelector( SELECTORS.pane );
 		const same = ! pane.hidden && pane.dataset.tool === tool;
@@ -150,6 +159,7 @@
 		find( panel, '' );
 	}
 
+	/** Searches products or coupons (the open tool) for q and lists each match as a pickable result. */
 	function find( panel, q ) {
 		const pane = panel.querySelector( SELECTORS.pane );
 		const results = pane.querySelector( SELECTORS.results );
@@ -171,6 +181,7 @@
 			.catch( ( e ) => results.replaceChildren( el( 'li', { class: 'mmi-conv-result-note', text: e.message } ) ) );
 	}
 
+	/** Makes a coupon from the pane's New coupon form and attaches it. */
 	function createCoupon( panel ) {
 		const form = panel.querySelector( SELECTORS.couponNew );
 		const val = ( name ) => form.querySelector( `[name="${ name }"]` );
@@ -199,6 +210,7 @@
 
 	/* ── Send and draft ────── */
 
+	/** Sends the text and attachments; on success redraws the thread, clears the box and fires mmi-conv-sent. */
 	function send( panel ) {
 		const field = panel.querySelector( SELECTORS.field );
 		const items = list( panel );
@@ -244,6 +256,7 @@
 		panel.querySelector( SELECTORS.status ).append( ' ', el( 'button', { type: 'button', class: 'mmi-conv-undo', text: T.undo } ) );
 	}
 
+	/** Puts back the text an improvement replaced. */
 	function undo( panel ) {
 		if ( ! undos.has( panel ) ) {
 			return;
@@ -256,6 +269,10 @@
 		setStatus( panel, T.restored );
 	}
 
+	/**
+	 * Asks the AI for a draft answer (or an improvement of the typed text), polling every DRAFT_POLL_MS until it's ready.
+	 * Replacing typed text with a fresh draft asks first.
+	 */
 	function draft( panel ) {
 		const field = panel.querySelector( SELECTORS.field );
 		const original = field.value;

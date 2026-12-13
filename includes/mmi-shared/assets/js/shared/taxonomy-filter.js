@@ -31,6 +31,7 @@
     const PARAM_PREFIX  = 'filter_taxonomy_';
 
     /* ── Tiny HTML-escape helpers (no lodash / DOMPurify needed) ─────────── */
+    /** str escaped for a double-quoted attribute value (&, ", <, >). */
     function escAttr( str ) {
         return String( str )
             .replace( /&/g, '&amp;' )
@@ -39,6 +40,7 @@
             .replace( />/g, '&gt;' );
     }
 
+    /** str escaped for HTML content (the suite's MMIEscapeHtml()). */
     function escHtml( str ) {
         return window.MMIEscapeHtml( str );
     }
@@ -58,7 +60,10 @@
         return params;
     }
 
-    /* ── Build .mmi-multiselect HTML for one taxonomy ────────────────────── */
+    /**
+     * The .mmi-multiselect HTML for one taxonomy: an option per term (indented by depth), the trigger with its
+     * selected count, and the hidden #filter-taxonomy-{slug} input holding the selected slugs, comma-separated.
+     */
     function buildMultiselect( slug, label, terms, selectedValues ) {
         var inputId = INPUT_PREFIX + slug;
         var selSet  = {};
@@ -101,9 +106,9 @@
         );
     }
 
-    /* ── Inject the taxonomy filter section into a .mmi-filters-row ──────── */
+    /** Adds the "Taxonomies" filter section (one multiselect per taxonomy) to a .mmi-filters-row. */
     function injectSection( $filtersRow, taxonomyData, initialValues ) {
-        /* Remove any previously-injected taxonomy section */
+        /* A reinit replaces the section this module already injected */
         $filtersRow.find( '.mmi-filter-section[data-section="' + SECTION_SLUG + '"]' ).remove();
 
         var slugs = Object.keys( taxonomyData );
@@ -143,10 +148,11 @@
         $filtersRow.append( $section );
     }
 
-    /* ── Sync the filter-customize panel ─────────────────────────────────── */
-    /* One section row plus a row per taxonomy, the same shape as the panel's
-       own sections. Looked up by id, not inside $context: the panel is a
-       modal that moves itself to <body> the first time it opens. */
+    /**
+     * Adds the taxonomies to the filter-customize panel: one section row plus a row per taxonomy, the same shape as the
+     * panel's own sections. Looked up by id, not inside $context: the panel is a modal that moves itself to <body> the
+     * first time it opens.
+     */
     function updateCustomizePanel( taxonomyData ) {
         var $panel = $( '#mmi-filter-customize-panel' );
         if ( ! $panel.length ) {
@@ -177,7 +183,7 @@
         );
     }
 
-    /* ── Read initial hidden-input values written by PHP server-side ──────── */
+    /** The initial values (slug => comma-separated term slugs) from the hidden inputs the server rendered. */
     function readInitialValues( slugs ) {
         var vals = {};
         slugs.forEach( function ( slug ) {
@@ -187,7 +193,10 @@
         return vals;
     }
 
-    /* ── Bootstrap taxonomy filters for one table element ────────────────── */
+    /**
+     * Sets up the taxonomy filters for one table with data-taxonomy-filters: fetches the terms
+     * (mmi_get_taxonomy_terms), then adds the filter section and the customize-panel rows.
+     */
     function initTable( $table ) {
         var slugs;
         try {

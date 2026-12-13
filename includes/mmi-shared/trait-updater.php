@@ -212,22 +212,13 @@ trait MMI_Updater_Trait
      */
     protected function init_json_dir(): string
     {
-        // constant() rather than a bare MMI_JSON_PATH reference: no plugin in
-        // this suite actually defines this constant any more (it is a
-        // legacy override), so a bare reference is unresolvable to
-        // static analysis and flags as an undefined constant. defined()
-        // still guards it correctly at runtime either way — if some plugin
-        // ever defines it again, this picks it up exactly as before.
-        //
-        // Fallback uses wp_upload_dir() rather than a hardcoded
-        // WP_CONTENT_DIR . '/uploads/...' guess — matches
-        // MMI_Package_Publisher::get_packages_dir()'s existing pattern and
-        // correctly resolves on multisite or any site with a customized
-        // uploads path (a bare WP_CONTENT_DIR guess would silently miss both).
-        //
-        // Since 2026-09-26 this defers to mmi_shared_lib_json_dir(), the private
-        // (not URL-reachable) feed directory — ADR-0012. Its own fallback kept
-        // for a bundle whose bootstrap predates that function.
+        // Uses mmi_shared_lib_json_dir(), the private (not URL-reachable) feed
+        // directory (ADR-0012). The fallbacks cover a bundle whose bootstrap
+        // lacks that function: an MMI_JSON_PATH override if a site defines one
+        // (read through constant() because no plugin in this suite defines it,
+        // so a bare reference flags as undefined in static analysis), else
+        // wp_upload_dir(), which resolves multisite and custom uploads paths
+        // the way MMI_Package_Publisher::get_packages_dir() does.
         $json_dir = function_exists('mmi_shared_lib_json_dir')
             ? mmi_shared_lib_json_dir()
             : ( defined('MMI_JSON_PATH')

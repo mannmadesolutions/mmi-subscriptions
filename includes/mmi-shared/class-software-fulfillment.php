@@ -65,6 +65,7 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			);
 		}
 
+		/** True when a supplier plugin has registered this provider key. */
 		public static function has_provider( string $key ): bool {
 			return isset( self::$providers[ $key ] );
 		}
@@ -94,6 +95,12 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 
 		/* ── Customer grouping ─────────────────────────────────────────────── */
 
+		/**
+		 * Which orders count as the same customer: 'c:<id>' for an account,
+		 * else 'e:<email>' for a guest's real address, else 'o:<order id>' (a
+		 * relayed marketplace address names no one), which the
+		 * 'mmi_software_fulfillment_customer_key' filter can replace.
+		 */
 		public static function customer_key( \WC_Order $order ): string {
 			if ( $order->get_customer_id() > 0 ) {
 				return 'c:' . $order->get_customer_id();
@@ -156,6 +163,11 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			) ) );
 		}
 
+		/**
+		 * Merges $data (allowed fields only) into the record on the line item
+		 * this SKU belongs to and sets its status. False when the order or the
+		 * line item can't be found.
+		 */
 		private static function write_record( int $order_id, string $sku, string $status, array $data ): bool {
 			$order = wc_get_order( $order_id );
 			if ( ! $order ) {
@@ -493,6 +505,7 @@ if ( ! class_exists( 'MMI_Software_Fulfillment', false ) ) {
 			return is_array( $log ) ? $log : array();
 		}
 
+		/** Adds one send attempt to the order's email log, keeping the last MAX_EMAIL_LOG. */
 		private static function append_email_log( int $order_id, string $to, int $items, array $result ): void {
 			$order = wc_get_order( $order_id );
 			if ( ! $order ) {

@@ -91,6 +91,7 @@ if ( ! class_exists( 'MMI_Product_Identifiers' ) ) :
 			return ( ( 10 - $sum % 10 ) % 10 ) === (int) substr( $digits, -1 ) ? $digits : '';
 		}
 
+		/** The meta keys from $filter (falling back to $default when a callback returns a non-array), as unique non-empty strings. */
 		private static function keys( string $filter, array $default ): array {
 			$keys = apply_filters( $filter, $default );
 			return array_values( array_unique( array_filter( array_map( 'strval', is_array( $keys ) ? $keys : $default ), static fn( $k ) => $k !== '' ) ) );

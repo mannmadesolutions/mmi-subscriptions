@@ -143,6 +143,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 		private static bool $table_ready    = false;
 		private static bool $styles_printed = false;
 
+		/** Hooks the customer pages, My Account, the staff order box, delivery and privacy tools, and the Gmail and attachment helpers, once. */
 		public static function init(): void {
 			if ( self::$initialized ) {
 				return;
@@ -184,6 +185,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Storage ────── */
 
+		/** The messages table name; creates or updates the table once per request when DB_VERSION changed. */
 		public static function table(): string {
 			global $wpdb;
 			$table = $wpdb->prefix . 'mmi_order_messages';
@@ -357,6 +359,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return $text;
 		}
 
+		/** True when a message with this source id ('gmail:<id>', 'reverb:<id>') is already stored. */
 		public static function has_external( string $external_id ): bool {
 			global $wpdb;
 			$table = self::table();
@@ -370,10 +373,12 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE order_id = %d ORDER BY created_at ASC, id ASC", $order_id ) );
 		}
 
+		/** Customer messages staff haven't read on this order. */
 		public static function unread_count( \WC_Order $order ): int {
 			return max( 0, (int) $order->get_meta( self::META_UNREAD ) );
 		}
 
+		/** Store messages the customer hasn't read on this order. */
 		public static function customer_unread_count( \WC_Order $order ): int {
 			return max( 0, (int) $order->get_meta( self::META_UNREAD_CUSTOMER ) );
 		}
@@ -419,6 +424,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			}
 		}
 
+		/** woocommerce_delete_order: removes the order's messages with it. */
 		public static function delete_for_order( $order_id ): void {
 			global $wpdb;
 			$wpdb->delete( self::table(), array( 'order_id' => (int) $order_id ), array( '%d' ) );
@@ -439,6 +445,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			), admin_url( 'admin-post.php' ) ) . '#' . self::ANCHOR;
 		}
 
+		/** The order's edit screen, scrolled to its Messages box. */
 		public static function staff_url( \WC_Order $order ): string {
 			return $order->get_edit_order_url() . '#' . self::ANCHOR;
 		}
@@ -505,6 +512,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $out ) ) );
 		}
 
+		/** True when the customer has sent RATE_LIMIT or more messages on this order in the last hour. */
 		private static function rate_limited( \WC_Order $order ): bool {
 			global $wpdb;
 			$table = self::table();
@@ -519,6 +527,10 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Notifications and delivery ────── */
 
+		/**
+		 * Queues one notification to $side after the notify delay, so messages sent
+		 * close together go out as one. Runs it at once without Action Scheduler.
+		 */
 		private static function schedule_notify( \WC_Order $order, string $side ): void {
 			$delay = (int) apply_filters( 'mmi_order_conversation_notify_delay', self::NOTIFY_DELAY, $order, $side );
 			if ( ! function_exists( 'as_schedule_single_action' ) ) {
@@ -582,6 +594,10 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return $all_sent;
 		}
 
+		/**
+		 * Emails the customer the new store messages. Skipped, with an order note,
+		 * when the order has no real address (none, or a marketplace relay).
+		 */
 		private static function email_customer( \WC_Order $order, array $messages ): bool {
 			$to = sanitize_email( $order->get_billing_email() );
 			if ( ! is_email( $to ) || ( class_exists( 'MMI_Guest_Customer_Converter' ) && MMI_Guest_Customer_Converter::looks_like_relay_email( $to ) ) ) {
@@ -629,6 +645,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 				: $body . '<p><a href="' . esc_url( $d['url'] ) . '">' . esc_html__( 'Reply', 'mmi-shared' ) . '</a></p>';
 		}
 
+		/** Emails the site admin address the customer's new messages, with a link to the order. */
 		private static function email_staff( \WC_Order $order, array $messages ): bool {
 			$to = get_option( 'admin_email' );
 			if ( ! is_email( $to ) ) {
@@ -706,6 +723,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Rendering ────── */
 
+		/** A stored UTC time in the site's date and time formats and timezone. */
 		private static function format_time( string $gmt ): string {
 			return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $gmt . ' UTC' ) );
 		}
@@ -908,6 +926,11 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Customer: token page (admin-post.php) ────── */
 
+		/**
+		 * The thread page a logged-out customer reaches from the email link. The
+		 * order's token is the credential; a POST adds their message, then
+		 * redirects back so a reload doesn't send it twice.
+		 */
 		public static function handle_page(): void {
 			nocache_headers();
 
@@ -1020,6 +1043,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 				. '</section>';
 		}
 
+		/** A logged-in customer's message from My Account: nonce and view_order checked, then back to the order. */
 		public static function handle_account_post(): void {
 			$order_id = absint( $_POST['order'] ?? 0 );
 			$order    = $order_id ? wc_get_order( $order_id ) : false;
@@ -1041,6 +1065,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Customer: My Account → Messages (every thread) ────── */
 
+		/** Adds the My Account Messages endpoint, flushing rewrite rules once per REWRITE_VERSION. */
 		public static function register_endpoint(): void {
 			add_rewrite_endpoint( self::ENDPOINT, EP_ROOT | EP_PAGES );
 			if ( get_option( self::REWRITE_OPTION ) !== self::REWRITE_VERSION ) {
@@ -1049,11 +1074,13 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			}
 		}
 
+		/** woocommerce_get_query_vars: makes the Messages endpoint one of WooCommerce's account endpoints. */
 		public static function add_query_var( array $vars ): array {
 			$vars[ self::ENDPOINT ] = self::ENDPOINT;
 			return $vars;
 		}
 
+		/** The Messages endpoint's page title. */
 		public static function endpoint_title(): string {
 			return __( 'Messages', 'mmi-shared' );
 		}
@@ -1195,6 +1222,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Staff: order screen box, list badge ────── */
 
+		/** The Messages box on the order edit screen (HPOS and post-based), with its scripts. */
 		public static function add_meta_box(): void {
 			$screens = array( 'shop_order' );
 			if ( function_exists( 'wc_get_page_screen_id' ) ) {
@@ -1385,6 +1413,10 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			) );
 		}
 
+		/**
+		 * Staff reply from the order box: adds the message with its attachments
+		 * (built on the server from the posted ids) and returns the new thread.
+		 */
 		public static function ajax_staff_reply(): void {
 			$order_id = absint( $_POST['order_id'] ?? 0 );
 			if ( ! $order_id || ! check_ajax_referer( self::AJAX_STAFF . '_' . $order_id, 'nonce', false ) || ! current_user_can( 'edit_shop_orders' ) ) {
@@ -1451,6 +1483,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return array( 'items' => $items, 'messages' => $messages, 'sources' => array_slice( $clean, 0, 12 ) );
 		}
 
+		/** $text cut to SOURCE_TEXT_MAX characters (multibyte-safe when mbstring is there). */
 		private static function clip( string $text ): string {
 			return function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::SOURCE_TEXT_MAX ) : substr( $text, 0, self::SOURCE_TEXT_MAX );
 		}
@@ -1529,7 +1562,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			wp_send_json_success( array( 'text' => $text, 'message' => $message, 'improved' => $improved ) );
 		}
 
-		/** After the order number in the Orders list (HPOS and legacy). */
+		/** After the order number in the Orders list (HPOS and post-based order storage). */
 		public static function render_list_badge( $column, $order_or_id ): void {
 			if ( $column !== 'order_number' ) {
 				return;
@@ -1549,6 +1582,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 
 		/* ── Privacy (Tools → Export / Erase Personal Data) ────── */
 
+		/** Adds order messages to WordPress's personal data export. */
 		public static function register_exporter( array $exporters ): array {
 			$exporters['mmi-order-conversation'] = array(
 				'exporter_friendly_name' => __( 'Order messages', 'mmi-shared' ),
@@ -1557,6 +1591,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 			return $exporters;
 		}
 
+		/** Adds order messages to WordPress's personal data erasure. */
 		public static function register_eraser( array $erasers ): array {
 			$erasers['mmi-order-conversation'] = array(
 				'eraser_friendly_name' => __( 'Order messages', 'mmi-shared' ),
@@ -1572,6 +1607,7 @@ if ( ! class_exists( 'MMI_Order_Conversation', false ) ) {
 				: array();
 		}
 
+		/** Every message on the orders billed to $email, in one page. */
 		public static function export_personal_data( $email, $page = 1 ): array {
 			$data = array();
 			foreach ( self::order_ids_for_email( (string) $email ) as $order_id ) {

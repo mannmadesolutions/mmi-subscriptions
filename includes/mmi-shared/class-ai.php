@@ -6,11 +6,11 @@
  * (plan_info()). Today that is Claude Pro or Max, through Claude Code signed in
  * on the site's own server (MMI_AI_Claude_Code).
  *
- * Lifted from mmi-seo (1.22.x) so mmi-seo, mmi-data-pipeline and any other
- * plugin share one provider, one key per provider and one daily cap: a store
- * sets AI up once, whichever plugin it installed first. Settings live under
- * neutral `mmi_ai_*` keys; a site that set AI up in mmi-seo before has those
- * values copied across once (move_legacy_settings()), and the old keys stay.
+ * mmi-seo, mmi-data-pipeline and any other plugin share one provider, one key
+ * per provider and one daily cap: a store sets AI up once, whichever plugin it
+ * installed first. Settings live under neutral `mmi_ai_*` keys;
+ * move_legacy_settings() copies mmi-seo's own `mmi_seo_ai_*` keys across once
+ * and leaves them in place.
  *
  * Cost rules built in, because every request is billed by the provider to
  * whoever owns the key:
@@ -64,7 +64,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		const OPT_CAP      = 'daily_limit';
 		const OPT_USAGE    = 'usage';
 
-		/** How mmi-seo 1.21.0 stored "Claude subscription" as its own provider; read once and moved to anthropic + plan. */
+		/** Provider value mmi-seo's own settings use for "Claude subscription"; provider() rewrites it to anthropic + plan. */
 		const LEGACY_PLAN = 'claude_code';
 		const ACCESS_PLAN = 'plan';
 		const ACCESS_KEY  = 'key';
@@ -145,6 +145,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return self::$last;
 		}
 
+		/** Keep the latest call's model, token counts and cost for last(). */
 		private static function remember( string $model, int $input, int $output, ?float $usd ): void {
 			self::$last = array( 'model' => $model, 'input' => $input, 'output' => $output, 'usd' => $usd, 'at' => time() );
 		}
@@ -163,11 +164,13 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return array( 'five_hour' => (float) $u['five_hour'], 'seven_day' => (float) $u['seven_day'], 'extra_on' => ! empty( $u['extra_on'] ), 'at' => (int) ( $u['at'] ?? 0 ) );
 		}
 
+		/** A shared AI setting (stored as PREFIX . $key), after the one-time move from mmi-seo's keys. */
 		public static function get( string $key, $default = false ) {
 			self::move_legacy_settings();
 			return MMI_Settings::get( self::PREFIX . $key, $default );
 		}
 
+		/** Save a shared AI setting under PREFIX . $key. */
 		public static function set( string $key, $value ): bool {
 			self::move_legacy_settings();
 			return MMI_Settings::set( self::PREFIX . $key, $value );
@@ -183,9 +186,9 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		}
 
 		/**
-		 * Once per site: copy AI settings mmi-seo stored before 1.48.0 to the
-		 * shared keys. Only fills a shared key that isn't there yet; the old keys
-		 * are left as they were. After this, only the shared keys are read, so a
+		 * Once per site: copy mmi-seo's AI settings (LEGACY_PREFIX keys) to the
+		 * shared keys. Only fills a shared key that isn't there yet; mmi-seo's
+		 * keys are left as they are. After this, only the shared keys are read, so a
 		 * key cleared later can't come back from an old copy.
 		 */
 		public static function move_legacy_settings(): void {
@@ -212,6 +215,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return (string) apply_filters( 'mmi_ai_settings_location', __( 'the AI settings', 'mmi-shared' ) );
 		}
 
+		/** The chosen provider's slug, or '' when none (or an unknown one) is set. */
 		public static function provider(): string {
 			$slug = (string) self::get( self::OPT_PROVIDER, '' );
 			if ( $slug === self::LEGACY_PLAN ) {
@@ -222,6 +226,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return isset( self::PROVIDERS[ $slug ] ) ? $slug : '';
 		}
 
+		/** A provider's display name, or the slug itself when unknown. */
 		public static function name( string $slug ): string {
 			return self::PROVIDERS[ $slug ]['name'] ?? $slug;
 		}
@@ -275,6 +280,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return isset( self::PROVIDERS[ $slug ] ) ? trim( (string) self::get( $slug . '_api_key', '' ) ) : '';
 		}
 
+		/** The model a provider writes with: Claude Code's on a plan, else the saved one ('' when none). */
 		public static function model( string $slug ): string {
 			if ( self::access( $slug ) === self::ACCESS_PLAN ) {
 				return MMI_AI_Claude_Code::model();
@@ -297,10 +303,12 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return $slug !== '' && self::key( $slug ) !== '' && self::model( $slug ) !== '';
 		}
 
+		/** Whether the chosen provider (or the Claude plan) can read images. */
 		public static function sees_pictures(): bool {
 			return self::on_subscription() || ! empty( self::PROVIDERS[ self::provider() ]['vision'] );
 		}
 
+		/** Requests allowed per day across every plugin (default DEFAULT_CAP). */
 		public static function daily_cap(): int {
 			return max( 0, (int) self::get( self::OPT_CAP, self::DEFAULT_CAP ) );
 		}
@@ -320,6 +328,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return is_array( $usage ) ? $usage : array();
 		}
 
+		/** Today's usage row (site time zone), zeros when nothing was sent yet. */
 		public static function today(): array {
 			return self::usage()[ wp_date( 'Y-m-d' ) ] ?? array( 'requests' => 0, 'input' => 0, 'output' => 0, 'failed' => 0 );
 		}
@@ -329,6 +338,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return max( 0, self::daily_cap() - (int) self::today()['requests'] );
 		}
 
+		/** Add one request and its tokens to today's row, keeping the last USAGE_DAYS days. */
 		private static function record_usage( bool $ok, int $input, int $output ): void {
 			$usage = self::usage();
 			$day   = wp_date( 'Y-m-d' );
@@ -385,6 +395,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return (string) ( $models[0] ?? '' );
 		}
 
+		/** Auth and content-type headers for the provider's wire format. */
 		private static function headers( string $slug, string $key ): array {
 			if ( self::PROVIDERS[ $slug ]['format'] === 'anthropic' ) {
 				return array( 'x-api-key' => $key, 'anthropic-version' => '2023-06-01', 'content-type' => 'application/json' );
@@ -728,6 +739,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return str_replace( array( '{', '}' ), array( '(', ')' ), $text ); // braces would read as title tokens
 		}
 
+		/** Write to the integrations log when MMI_Logger is loaded; $level is debug|info|warn|error. */
 		public static function log( string $level, string $message ): void {
 			if ( class_exists( 'MMI_Logger' ) ) {
 				MMI_Logger::$level( $message, array(), self::LOG_CATEGORY, 'MMI_AI' );

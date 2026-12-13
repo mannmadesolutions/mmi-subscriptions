@@ -30,7 +30,7 @@
   --mmi-link: #3a6f24;
   --mmi-link-hover: #2d5a1e;
   
-  /* Legacy Green Aliases (for backward compatibility) */
+  /* Green aliases: the older names for the brand greens, still read by consumers. */
   --mmi-green: #45852C;
   --mmi-green-light: #6c8960;
   --mmi-green-dark: #3a6f24;
@@ -196,13 +196,10 @@
   --mmi-z-dropdown: 100;
   --mmi-z-sticky: 200;
   --mmi-z-fixed: 300;
-  /* Raised from 900/1000/1100/1200 (AGENTS.md changelog 1.118.0) — confirmed
-     unused by any consumer at the old values, and too low to ever have been
-     usable: WP admin's own chrome (admin bar/menu) sits around z-index
-     99999, so every real modal in the suite had hardcoded something in the
-     9999-999999 range instead of using these tokens. New values match what
-     .mmi-fcp-backdrop/.mmi-column-customize-panel already hardcode, so the
-     new .mmi-modal stacks consistently with that existing component. */
+  /* Above WP admin's own chrome (admin bar/menu sit around z-index 99999), so
+     a suite modal can use these tokens instead of hardcoding its own value.
+     They match what .mmi-fcp-backdrop/.mmi-column-customize-panel hardcode, so
+     .mmi-modal stacks consistently with those components. */
   --mmi-z-modal-backdrop: 100000;
   --mmi-z-modal: 100001;
   --mmi-z-popover: 100002;
@@ -290,8 +287,8 @@ body.mmi-page .dashicons::before {
 
 /* ===================================
    PAGE WRAPPER WIDTH - Unified across all MMI admin pages
-   `body.mmi-page` is auto-added by Asset_Manager::add_mmi_body_class() for
-   every admin page slug starting with "mmi-", so this rule reaches every
+   `body.mmi-page` is added by mmi_shared_assets_body_class() (bootstrap.php,
+   admin_body_class filter) for every admin page slug starting with "mmi-", so this rule reaches every
    MMI plugin's .wrap without each plugin needing its own max-width rule or
    markup change. Do NOT add a competing `max-width` on a plugin-specific
    wrap class (e.g. `.mmi-google-services-dashboard`) — it only causes drift.
@@ -385,9 +382,9 @@ body.mmi-page #wpbody-content,
    click — confirmed root cause in mmi-data-pipeline's wizard Field Mapping
    table when its Conditions row expands (see mmi-data-pipeline AGENTS.md's
    own incident history for the full trace). `:has()` scopes this to MMI
-   admin screens only, per this rule's own long-standing convention of never
-   applying a suite-wide visual change to core wp-admin screens; browsers
-   without `:has()` support simply keep the old (pre-existing) behavior.
+   admin screens only, per the suite's convention of never applying a
+   suite-wide visual change to core wp-admin screens; browsers without
+   `:has()` support simply don't reserve the gutter.
    =================================== */
 html:has(body.mmi-page) {
   scrollbar-gutter: stable;
@@ -396,25 +393,17 @@ html:has(body.mmi-page) {
 /* ===================================
    COMPACT SELECTS - Unified across all MMI admin pages
    WordPress core's .wp-core-ui select defaults (40px min-height, 14px font)
-   look oversized next to this suite's own compact controls. This used to be
-   hand-patched directly into wp-admin/css/forms.css/forms-rtl.css (and their
-   .min.css counterparts) — fragile by construction: any WP core update or
-   file-integrity regeneration silently overwrites those files back to stock
-   (confirmed 2026-08-12 — all four reverted to 40px/14px in one event, with
-   no warning). Overriding here instead survives core updates AND is properly
-   scoped to MMI's own pages only, unlike the old core-file hack which
-   affected every wp-admin screen site-wide. `body.mmi-page.wp-core-ui
-   select` (2 classes, compound — NOT `body.mmi-page .wp-core-ui select`
-   with a space: `.wp-core-ui` is only ever a class on <body> itself,
-   alongside `.mmi-page`, never a separate descendant element, so a
-   descendant-combinator selector looking for `.wp-core-ui` under
-   `body.mmi-page` can never match anything — confirmed via
-   wp-admin/admin-header.php's `<body class="wp-admin wp-core-ui ...">`.
-   A stray space here silently no-ops the whole override; caught 2026-08-13
-   when converted wizard dropdowns still rendered at core's 40px/14px)
-   also just outright wins the specificity fight against core's bare
-   `.wp-core-ui select` (1 class) regardless of stylesheet load order, so no
-   !important is needed.
+   look oversized next to this suite's own compact controls. The override
+   lives here, scoped to MMI's own pages, because edits to core's
+   wp-admin/css/forms.css files are silently overwritten by every WP core
+   update or file-integrity regeneration. `body.mmi-page.wp-core-ui select`
+   is compound (2 classes, NO space): `.wp-core-ui` is a class on <body>
+   itself, alongside `.mmi-page` (wp-admin/admin-header.php's
+   `<body class="wp-admin wp-core-ui ...">`), never a descendant element, so
+   `body.mmi-page .wp-core-ui select` with a space would match nothing and
+   silently no-op the whole override. The two classes also win the
+   specificity fight against core's bare `.wp-core-ui select` (1 class)
+   regardless of stylesheet load order, so no !important is needed.
    =================================== */
 body.mmi-page.wp-core-ui select {
   min-height: 30px;
@@ -1184,9 +1173,9 @@ div.wrap div.mmi-header p,
 .mmi-release-status-badge--coming_soon { background: #ede9fe; color: #5b21b6; }
 .mmi-release-status-badge--hidden      { background: #fee2e2; color: #991b1b; }
 .mmi-release-status-badge--deprecated  { background: #f3f4f6; color: #6b7280; }
-/* Added for mmi-admin's Extension Manager (AGENTS.md changelog 1.117.0) — the
-   component previously had no "shipped and live" or "staff-only" state. Colors
-   match the suite's existing --mmi-success-bg/-text and --mmi-info-bg/-text. */
+/* "Shipped and live" and "staff-only" states, used by mmi-admin's Extension
+   Manager. Colors match the suite's --mmi-success-bg/-text and
+   --mmi-info-bg/-text. */
 .mmi-release-status-badge--released    { background: #d4edda; color: #155724; }
 .mmi-release-status-badge--internal    { background: #e3f2fd; color: #1565c0; }
 
@@ -1224,12 +1213,10 @@ div.wrap div.mmi-header p,
   margin: 16px 0 0 0;
 }
 
-/* Stats Grid — the wrapping layout for a row of `.mmi-stat-box` tiles.
- * Promoted from a per-plugin local rule (2026-09-21): this file previously
- * carried only the responsive breakpoint overrides below, forcing every
- * consumer (mmi-admin, mmi-data-health, mmi-google-services,
- * mmi-reverb-integration) to hand-roll an identical `display: grid` base
- * rule — see class-ui-styles.php's Stat Tiles doc comment. A plugin with a
+/* Stats Grid — the wrapping layout for a row of `.mmi-stat-box` tiles, shared
+ * so consumers (mmi-admin, mmi-data-health, mmi-google-services,
+ * mmi-reverb-integration) don't each hand-roll an identical `display: grid`
+ * base rule — see class-ui-styles.php's Stat Tiles doc comment. A plugin with a
  * genuinely different fixed layout (e.g. an exact 4-column dashboard row)
  * should keep its own local override rather than force-fit this default. */
 .mmi-stats-grid {
@@ -1545,13 +1532,13 @@ div.wrap div.mmi-header p,
    =================================== */
 
 /* --mmi-badge-padding/-radius/-font-size/-bg/-text-color are Style Manager's
-   Badges group (added 2026-09-20, class-ui-styles.php) — nested var()
-   fallbacks so an unshipped site renders byte-identical to before this
-   group existed. Per-variant colors (.success/.warning/.error/.info below)
-   stay on the shared semantic tokens they already used — those are also
-   consumed by logs/stat-tiles/etc, so they intentionally aren't part of
-   this component-scoped group; changing "what error looks like" suite-wide
-   is a different edit than changing "what a badge looks like". */
+   Badges group (class-ui-styles.php) — nested var() fallbacks, so a site
+   that hasn't published styles renders the built-in values. Per-variant
+   colors (.success/.warning/.error/.info below) stay on the shared semantic
+   tokens — those are also consumed by logs/stat-tiles/etc, so they
+   intentionally aren't part of this component-scoped group; changing "what
+   error looks like" suite-wide is a different edit than changing "what a
+   badge looks like". */
 .mmi-badge {
   display: inline-block;
   padding: var(--mmi-badge-padding, 3px 8px);
@@ -2255,12 +2242,11 @@ div.wrap div.mmi-header p,
    HELPER CLASSES
    =================================== */
 
-/* Loading Spinner — see the full canonical definition + rationale further
-   below (search ".mmi-loading — canonical spinner"). Kept as a single
-   definition, not duplicated here — a second, divergent copy of this exact
-   selector used to live at this spot (18x18 vs 20x20, border vs mask) and
-   silently won the cascade over this one by source order alone; see
-   AGENTS.md's "X-Modal Spinner 'Moved' Vertically" incident. */
+/* Loading Spinner — the one canonical definition + rationale is further
+   below (search ".mmi-loading — canonical spinner"). Don't add a second
+   copy of the selector here: a divergent copy at this spot would win or lose
+   the cascade by source order alone; see AGENTS.md's "X-Modal Spinner
+   'Moved' Vertically" incident. */
 
 @keyframes mmiSpin {
   to { transform: rotate(360deg); }
@@ -2273,15 +2259,11 @@ div.wrap div.mmi-header p,
 }
 
 /* --mmi-tooltip-width/-bg/-text-color/-radius/-padding are Style Manager's
-   Tooltips group (added 2026-09-20, class-ui-styles.php) — nested var()
-   fallbacks so an unshipped site renders byte-identical to before this
-   group existed. Centering was `left: 50%; margin-left: -100px` — a fixed
-   half-of-200px offset that only centered correctly at exactly 200px wide,
-   which would have made `tooltip_width` unsafe to expose (same coupling
-   problem as .mmi-toggle-switch's geometry). Switched to
-   `transform: translateX(-50%)`, which centers correctly at any width —
-   verified equivalent at the current 200px default (both resolve to a
-   -100px shift), but now generalizes instead of breaking. */
+   Tooltips group (class-ui-styles.php) — nested var() fallbacks, so a site
+   that hasn't published styles renders the built-in values. Centered with
+   `transform: translateX(-50%)`, which works at any `tooltip_width`; a fixed
+   half-width `margin-left` offset would only center one width (same coupling
+   problem as .mmi-toggle-switch's geometry). */
 .mmi-tooltip-text {
   visibility: hidden;
   width: var(--mmi-tooltip-width, 200px);
@@ -2631,18 +2613,17 @@ div.wrap div.mmi-header p,
    =================================== */
 
 /* --mmi-animate-fade-distance/-duration are Style Manager's Animations
- * group (added 2026-09-20, class-ui-styles.php). `.mmi-animate-fadeIn` is
+ * group (class-ui-styles.php). `.mmi-animate-fadeIn` is
  * this suite's canonical "soft reveal" for content that appears freshly
  * inserted into the DOM (an expanded table-detail row, a newly-shown
  * panel) — a `transition` can't animate this on its own (an element has no
  * "before" state to transition from the moment it's inserted), so this is
  * a `@keyframes` animation instead, which plays automatically on insertion
- * with no JS required beyond adding the class. First real adopter:
+ * with no JS required beyond adding the class. Used by e.g.
  * mmi-xchange-integration's PO Fulfillment Queue (`.mmi-x-po-order-row`
- * click → `.mmi-x-po-detail-body` reveal), which previously appeared with
- * no transition at all — search this file for other freshly-inserted
- * "detail panel"/"expanded row" content before reaching for a bespoke
- * fade/slide effect; this is very likely already the right one.
+ * click → `.mmi-x-po-detail-body` reveal) — search this file for other
+ * freshly-inserted "detail panel"/"expanded row" content before reaching
+ * for a bespoke fade/slide effect; this is very likely already the right one.
  */
 @keyframes mmi-fadeIn {
     from { opacity: 0; transform: translateY(var(--mmi-animate-fade-distance, -10px)); }
@@ -2823,12 +2804,11 @@ div.wrap div.mmi-header p,
 
 /* ── .mmi-loading — canonical spinner, one definition for the whole suite ──
    Renders as a single rotating vector shape via CSS mask (the same icon
-   `.mmi-spinner`'s real inline <svg> uses), not the old border-trick
-   (a circle with one differently-colored border side). The border-trick's
-   four independently-anti-aliased border segments visibly wobbled/bobbed
-   vertically as they rotated, most noticeably at 18px — a mask is one solid
-   shape, so rotating it has nothing to wobble. See AGENTS.md's "X-Modal
-   Spinner 'Moved' Vertically" incident.
+   `.mmi-spinner`'s real inline <svg> uses), not a border-trick (a circle
+   with one differently-colored border side): its four independently
+   anti-aliased border segments visibly wobble vertically as they rotate,
+   most noticeably at 18px, while a mask is one solid shape with nothing to
+   wobble. See AGENTS.md's "X-Modal Spinner 'Moved' Vertically" incident.
 
    18×18 to match .dashicons so a button's size never changes between idle
    and loading states. box-sizing: border-box kept for parity with sizing
@@ -3378,9 +3358,9 @@ div.wrap div.mmi-header p,
 .mmi-modal--xlarge { max-width: 1000px; }
 
 /* --mmi-modal-radius/-header-padding/-header-border-color/-body-padding/
-   -footer-padding/-close-hover-bg are Style Manager's Modals group (added
-   2026-09-20, class-ui-styles.php) — nested var() fallbacks so an unshipped
-   site renders byte-identical to before this group existed. */
+   -footer-padding/-close-hover-bg are Style Manager's Modals group
+   (class-ui-styles.php) — nested var() fallbacks, so a site that hasn't
+   published styles renders the built-in values. */
 .mmi-modal-header {
     display: flex;
     align-items: center;
@@ -3454,9 +3434,9 @@ div.wrap div.mmi-header p,
  * in-memory-slice variant used with already-loaded data, per this suite's
  * Data Tables convention of never re-fetching to page data already in hand. */
 /* --mmi-pagination-padding/-gap/-label-color/-btn-bg/-btn-border-color/
-   -btn-radius are Style Manager's Pagination group (added 2026-09-20,
-   class-ui-styles.php) — nested var() fallbacks so an unshipped site
-   renders byte-identical to before this group existed. */
+   -btn-radius are Style Manager's Pagination group (class-ui-styles.php) —
+   nested var() fallbacks, so a site that hasn't published styles renders
+   the built-in values. */
 .mmi-pagination {
     display: flex;
     align-items: center;
@@ -4165,9 +4145,8 @@ body.mmi-page .mmi-toolbar label:not([hidden]) {
  */
 /* --mmi-section-radius/-header-padding/-header-bg/-header-border-color/
    -content-padding/-description-color are Style Manager's Collapsible
-   Sections group (added 2026-09-20, class-ui-styles.php) — nested var()
-   fallbacks so an unshipped site renders byte-identical to before this
-   group existed. */
+   Sections group (class-ui-styles.php) — nested var() fallbacks, so a site
+   that hasn't published styles renders the built-in values. */
 .mmi-collapsible-section {
     background: #fff;
     border-radius: var(--mmi-section-radius, 8px);
@@ -4412,11 +4391,10 @@ td.mmi-empty-state {
     color: #3c434a;
 }
 
-/* Toggle-open state (2026-08-31) — e.g. the Taxonomy Mapping button in
-   pipeline-step-1-acquisition.php, toggled via taxonomy-mapping.js's
-   bindPanelToggle(). Mirrors .mmi-btn-profile--primary:hover's solid-fill
-   look so "currently open" reads clearly against the family's otherwise
-   flat/outlined default. */
+/* Toggle-open state — a .mmi-btn-profile that opens a panel gets .is-active
+   while the panel is open. Mirrors .mmi-btn-profile--primary:hover's
+   solid-fill look so "currently open" reads clearly against the family's
+   otherwise flat/outlined default. */
 .mmi-btn-profile.is-active {
     background: #45852C;
     border-color: #45852C;
@@ -4433,10 +4411,10 @@ body.mmi-page .mmi-toolbar .mmi-btn-profile:not([hidden]):not(.hidden) {
     box-sizing: border-box;
 }
 
-/* Actions — right cluster. margin-left: auto keeps this pushed to the right
-   even on the Import Pipeline tab, where .mmi-psb-actions is now the only
-   child of .mmi-profile-section-bar (the identity block that used to sit
-   to its left was removed in favor of a static section header). */
+/* Actions — right cluster. margin-left: auto keeps this pushed to the right,
+   including on the Import Pipeline tab, where .mmi-psb-actions is the only
+   child of .mmi-profile-section-bar (that tab uses a static section header
+   instead of an identity block). */
 .mmi-psb-actions {
     display: flex;
     align-items: center;
@@ -5409,7 +5387,8 @@ tr.mmi-row-leaving {
 
 /* Initial state for an "is empty"/"is not empty" condition's value input —
    plain display:none, not the shared .mmi-hidden (!important would block
-   the later jQuery .show()/.hide() toggle in import-pipeline-catalog-maintenance.js). */
+   the jQuery .show()/.hide() toggle in mmi-condition-builder.js's
+   updateValueVisibility()). */
 .mmi-condition-row .mmi-cond-value.mmi-cond-value--hidden {
     display: none;
 }
@@ -5422,13 +5401,13 @@ tr.mmi-row-leaving {
 /* Value checklist — the "is any of" / "is none of" multi-select UI shown in
    place of the plain .mmi-cond-value text input for a Taxonomy/Post Field
    Meta condition whose real values are boundable (see updateValueVisibility()
-   / loadFieldValuesForChecklist() in rule-builder.js).
+   / loadFieldValuesForChecklist() in mmi-condition-builder.js).
    The panel overlays the page below its trigger (position: absolute inside
-   this box). It used to sit in the row's flow, and since the row centers
-   its items vertically, opening it pushed every other control in the row
-   down ~150px. Positioning is pure CSS relative to this box — not JS-placed
-   or portaled to <body>, which is what caused the Wizard Dropdown Stability
-   clipping bug — so it can't drift from its trigger. */
+   this box): in the row's flow it would push every other control in the
+   vertically centered row down ~150px. Positioning is pure CSS relative to
+   this box — not JS-placed or portaled to <body>, which is what caused the
+   Wizard Dropdown Stability clipping bug — so it can't drift from its
+   trigger. */
 .mmi-cond-value-checklist {
     flex: 1 1 160px;
     max-width: 260px;
@@ -5599,8 +5578,7 @@ tr.mmi-row-leaving {
     visibility: hidden;
 }
 
-/* A condition missing its Source or Field when Save was clicked — see
-   findIncompleteCondition() in import-pipeline-catalog-maintenance.js. */
+/* A condition missing its Source or Field when Save was clicked. */
 .mmi-condition-row.mmi-cond-incomplete .mmi-cond-source,
 .mmi-condition-row.mmi-cond-incomplete .mmi-cond-field {
     border-color: #d63638;
@@ -5753,11 +5731,10 @@ tr.mmi-row-leaving {
 /* ── Overlapping condition/filter breakdown ("cbd") ──────────────────────────
    Suite-wide component for showing possibly-overlapping bucket/reason/
    condition counts honestly — see AGENTS.md's "Overlapping Filter/Condition
-   Counts" rule. Originally built for mmi-data-pipeline's Custom Rule
-   condition breakdown (Stock_Override_Resolver::get_condition_breakdown());
-   moved here once mmi-reverb-integration's Sync Health panel became a
-   second consumer. One unified table of every record matched by any
-   condition/reason, color-coded per condition via the --cbd-color custom
+   Counts" rule. Used by mmi-reverb-integration's Sync Health panel (data
+   from mmi_reverb_get_oos_overlap_sample() in mmi-reverb-integration.php)
+   and mmi-admin's Campaigns screen. One unified table of every record
+   matched by any condition/reason, color-coded per condition via the --cbd-color custom
    property (injected inline per chip/dot — data, not styling, per this
    project's CSS custom-property convention) — a shared color on one row
    means that row satisfies more than one condition. */

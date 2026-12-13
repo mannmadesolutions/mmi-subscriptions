@@ -19,11 +19,10 @@ class MMI_Media_Helper {
 	const SOURCE_URL_META_KEY = '_mmi_source_url';
 
 	/**
-	 * Meta keys older, plugin-specific dedup attempts used before this class
-	 * existed — checked as a read-only fallback so an attachment imported by
-	 * an earlier plugin version is still found (and not needlessly
-	 * re-downloaded) rather than requiring a one-time data migration.
-	 * Nothing writes these keys going forward.
+	 * Plugin-specific source-URL meta keys that some attachments carry instead
+	 * of SOURCE_URL_META_KEY. Read-only fallback, so those attachments are
+	 * still found (and not re-downloaded) without a data migration. Nothing
+	 * writes these keys.
 	 */
 	const LEGACY_SOURCE_URL_META_KEYS = array( '_mmi_xchange_source_url' );
 

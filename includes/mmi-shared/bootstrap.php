@@ -34,160 +34,39 @@
  * already requires anyway (see AGENTS.md's Standalone Plugin Independence
  * runtime re-check rule). See ADR-0006.
  *
- * Second known-and-now-fixed bug, found live on studiomann.com: the
- * class-name-to-file map used to be a `static` array hardcoded inside
- * mmi_shared_lib_autoload()'s own function body — and since function_exists()
- * means only the FIRST-loaded plugin's copy of that function body ever takes
- * effect, a newly-added class (MMI_Media_Helper) was invisible on any site
- * where an older, not-yet-resynced plugin happened to load first, even
- * though mmi_shared_lib_winner() correctly picked the newer plugin's
- * directory for classes both copies agreed on. Fixed by having each
- * candidate register its OWN class map alongside its version/dir, so the
- * autoloader always looks up the file name from the WINNING candidate's own
- * (newest) map — never a frozen one from whichever copy loaded first.
+ * Each candidate registers its own class map with its version and directory,
+ * and the autoloader takes the file name from the winning candidate's map.
+ * function_exists() keeps only the first-loaded copy of each function body, so
+ * a map frozen inside the autoloader would hide a class that only a newer copy
+ * has whenever an older copy loads first (lib/tests scenario 5 covers this).
  *
- * ADR-0007 (2026-09-17) added MMI_DB, MannMade\Integrations\HTTP\HTTPClient,
- * and MannMade\Integrations\Helpers\MMI_Updater_Trait as an 8th/9th/10th
- * bundled class, superseding ADR-0002.
- *
- * ADR-0008 (2026-09-17) added MMI_License_API and MMI_License_Client as an
- * 11th/12th bundled class, plus a NEW mechanism shape: licensing-helpers.php
- * (mmi_is_licensed() and 3 sibling functions) is `require_once`'d eagerly
- * below, function_exists()-guarded, rather than lazily autoloaded — PHP has
- * no autoload hook for plain functions the way it does for classes/traits.
- * See licensing-helpers.php's own docblock for the accepted version-skew
- * limitation this introduces (lower risk than it sounds — these are thin,
- * stable wrappers around the already-version-negotiated MMI_Settings::get()).
- *
- * MMI_Subscription_Conflict_Notice (2026-09-17) is the 13th bundled class:
- * mmi-admin's subscription-license adapter uses it unguarded.
- *
- * Added MMI_Software_Fulfillment (2026-09-23): vendor-neutral software
- * license delivery core — provider registry, per-line-item placed/fulfilled
- * records, customer grouping, one combined customer email. See its docblock.
- *
- * Added MMI_Order_Conversation (2026-10-24): one store-customer message
- * thread per order in its own table — customer token page, My Account
- * section, staff box on the order screen. Inert until a plugin calls init().
- * 1.46.27: MMI_Order_Conversation_Gmail (reply by email), delivery channels,
- * My Account Messages tab. 1.46.28: drafted answers (provider via filter); 1.46.29: background drafts (pending + poll); 1.46.30: one look for staff and customer, email samples; 1.46.31: attachments (products, coupons), shared staff panel + script; 1.46.32: tools pane state fix; 1.46.33: per-order on/off (Reverb orders stay in Reverb); 1.46.34: Reverb's conversation look (avatars, meta under the text, composer box with attach bar, pill buttons); 1.46.35: AI button improves staff text (mmi_order_conversation_ai_improve_label), with Undo; 1.46.36: My Account Orders "Message us" + Messages "New message" order picker; 1.46.37: both sides emailed ~1 minute after a message; 1.46.38: read receipts (seen_at, DB 4).
- *
- * Added MMI_Marketplace_Order_Sources as a 14th bundled class (2026-09-17):
- * mmi-xchange-integration's duplicate-order protection for Reverb-imported
- * orders depends on it. See class-marketplace-order-sources.php's own
- * docblock.
- *
- * Added the shared suite parent menu (2026-09-18, see the section below) —
- * the single "MannMade" top-level admin menu every mmi-* plugin attaches
- * under.
- *
- * Added MMI_Email_Templates as a 15th bundled class (2026-09-18): renders
- * every branded MMI email (the daily data-pipeline digest, Reverb/XChange/
- * license alerts, the mmi-email-customizer "MMI Emails" tab). Its call sites
- * are class_exists()-guarded, so without it those emails silently degrade to
- * plain text. Its shipped-default token file is email-tokens-default.php (a
- * sibling in this same directory). See class-email-templates.php's own
- * docblock for the full design.
- *
- * Added MMI_Environment as an 18th bundled class (2026-09-19): its one real
- * call site, MMI_Xchange_API_Client::guard_production_only(), fails CLOSED
- * when the class can't be found (refuses the call rather than assuming it's
- * safe) — so without it every real XChange order placement
- * (reserve/finalize/void/place_order) is silently blocked, and the local
- * guard message (which contains the word "disabled") reads like an XChange
- * account restriction. Built on WordPress core's own
- * wp_get_environment_type() — see class-environment.php's own docblock.
- *
- * Added MMI_UI_Styles as a 19th bundled class (2026-09-19): the Style Manager
- * tab's schema/sanitize/published-tokens source, same shape as
- * MMI_Email_Templates (class-email-templates.php) but for the suite-wide
- * admin UI's CSS custom properties (header/card/table/button/log/stat-tile)
- * instead of email colors. Every call site is class_exists()-guarded, so
- * without it Style Manager shows a "no schema" placeholder rather than
- * fataling (see class-ui-styles.php's own docblock). Ship writes ui-style-tokens-default.php (a sibling in this directory, generated
- * the same way email-tokens-default.php is) and this bootstrap's own asset
- * registration below applies it suite-wide via wp_add_inline_style() against
- * the mmi-suite-common handle, only once that file actually exists.
- *
- * Added MMI_Taxonomy_Filter_Handler as a 17th bundled class (2026-09-19):
- * registers the generic mmi_get_taxonomy_terms AJAX action
- * js/shared/taxonomy-filter.js fires (Reverb's Products tab
- * Brand/Category/Distribution filters) — the PHP half of that shared JS
- * module, like MMI_WC_Product_Filter_Handler below. See
- * class-taxonomy-filter-handler.php's own docblock.
- *
- * Added MMI_Guest_Customer_Converter as a 20th bundled class (2026-09-19):
- * used by mmi-reverb-integration and mmi-xchange-integration behind
- * class_exists() guards. Without it Reverb's automatic buyer-email-reply
- * conversion silently no-ops, XChange's manual-fulfillment "verified after
- * external import" check fails closed, and the Orders tab's "Link to
- * Customer" button (AJAX action mmi_guest_customer_convert) has no handler —
- * see class-guest-customer-converter.php's own docblock. Also registers the mmi_guest_customer_convert AJAX action
- * eagerly below, same shape as the WC filter-bar/taxonomy-filter handlers.
- *
- * Added MMI_Plugin_Update_Client as a 21st bundled class (2026-09-19): the
- * WordPress-native plugin updater for customer sites. Named "Plugin
- * Update Client" rather than "Update Client" specifically to not collide
- * with MMI_Updater_Trait (trait-updater.php, same directory, an unrelated
- * data-feed helper — see that class's own docblock note). Hooks
- * pre_set_site_transient_update_plugins/plugins_api against mmi-admin's new
- * MMI_Extensions_REST_Controller (GET mmi/extensions[/{slug}/
- * download], itself rebuilding a dead route both MMI_Extensions_Manager and
- * MMI_Package_Publisher's Verify Package check had been silently failing
- * against) so every mmi-* plugin gets a real "Update available" row,
- * version-details popup, and one-click update — license-gated the same way
- * feature access already is. Also registers its filters/actions eagerly
- * below, same shape as every other cross-cutting hook in this file, since
- * every plugin needs this behavior automatically rather than opting in.
- * See class-plugin-update-client.php's own docblock for the full design.
- *
- * Added MMI_WC_Product_Filter_Handler as a 16th bundled class (2026-09-18):
- * the PHP half of the search/stock/image/price product filter bar
- * (js/shared/wc-product-filter-bar.js, MMI_WcFilterBar). Every call site is
- * class_exists()-guarded, so without it the filters silently never apply —
- * see class-wc-product-filter-handler.php's own docblock. Also registers the mmi_get_wc_product_filter_counts AJAX
- * action (the pill-badge counts endpoint) eagerly below, same shape as
- * licensing-helpers.php, since it needs a hook registered once per request
- * rather than a lazily-autoloaded class.
- *
- * cross-plugin-features.php (1.49.2, 2026-11-11): pipeline.promo_cost (imports keep
- * a supplier promotion's cost for order costs and margins) and
- * pipeline.supplier_promotions marked live.
- *
- * MMI_Plugin_Update_Client::plugin_info() shows the catalog's release notes as the
- * update details' Changelog tab (1.49.1, 2026-11-11; older servers send none).
- *
- * MMI_AI::ask() and preflight(), and MMI_AI_Claude_Code::complete_content() (1.49.0,
- * 2026-11-09): content blocks with several pictures, a per-call model, time and
- * thinking on a plan, and a check before a batch starts (filter mmi_ai_preflight).
- *
- * Added MMI_AI, MMI_AI_Claude_Code and MMI_Product_Identifiers (1.48.0,
- * 2026-11-09): one AI provider setup (keys, plan, daily cap) for every plugin,
- * lifted from mmi-seo, with settings under neutral mmi_ai_* keys; and one GTIN /
- * MPN reader, lifted from mmi-google-services. Product Data migration phase 1.
- *
- * MMI_Browser_Extension 1.56.0 (2026-11-28): the extension is named MannMade
- * (was MMI Product Data) and its download unzips to mannmade-extension-<version>.
- *
- * MMI_Browser_Extension 1.55.0 (2026-11-27): the Chrome extension page, the
- * download and the Web Store package move into the shell, with the shell's
- * browser-extension/ folder (each part brings its own files).
- *
- * Added MMI_Browser_Extension (1.54.0, 2026-11-27): the MannMade Chrome
- * extension's shell on the server (keys, the sign-in on parts' routes, hello),
- * shared by every plugin that brings a part of the extension. See its docblock
- * and mmi-admin/docs/BROWSER_EXTENSION_PLATFORM_SCOPE.md.
- *
- * Added MMI_Brand_Website (1.47.0, 2026-11-08): one "Brand website" per brand
- * (product_brand term meta _mmi_brand_website) shared by mmi-seo,
- * mmi-data-pipeline and mmi-admin. Whichever plugin calls init() first puts the
- * field on the brand screen; later callers share it. See its docblock.
+ * The class map below ($mmi_shared_lib_this_copy_class_map) lists every bundled
+ * class; each class's own docblock has its design. What isn't a lazily loaded
+ * class, and the dependencies that fail closed:
+ *  - licensing-helpers.php (mmi_is_licensed() and its siblings) is
+ *    require_once'd eagerly, function_exists()-guarded, because PHP has no
+ *    autoload hook for plain functions; whichever copy loads first wins for
+ *    the request. Its docblock explains why that version skew is acceptable.
+ *  - AJAX actions and hooks every plugin needs are registered eagerly below:
+ *    mmi_get_wc_product_filter_counts and mmi_get_taxonomy_terms (the PHP
+ *    halves of wc-product-filter-bar.js and taxonomy-filter.js),
+ *    mmi_guest_customer_convert, the condition library, MMI_Plugin_Update_Client's
+ *    update filters, the license revalidation/recheck schedule and the audit log.
+ *  - The shared "MannMade" parent menu every mmi-* plugin attaches under
+ *    (section below), and the shared admin assets (mmi_shared_assets_*).
+ *  - ui-style-tokens-default.php, once Style Manager has shipped it, is applied
+ *    suite-wide through wp_add_inline_style() on the mmi-suite-common handle.
+ *  - Callers that fail closed without their class: MMI_Environment
+ *    (MMI_Xchange_API_Client::guard_production_only() then refuses every real
+ *    XChange order call) and MMI_Guest_Customer_Converter (XChange's "verified
+ *    after external import" check). mmi-admin's subscription-license adapter
+ *    uses MMI_Subscription_Conflict_Notice unguarded.
  *
  * @package MannMade\SharedLib
  */
 
-// Allow the standalone CLI test harness (tests/test-version-negotiation.php)
-// to load this file without a WordPress bootstrap.
+// Allow the standalone CLI test harness (lib/tests/harness.php, run by
+// lib/tests/run-all.sh) to load this file without a WordPress bootstrap.
 if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
 	exit;
 }
@@ -201,7 +80,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.57.10';
+$mmi_shared_lib_this_copy_version = '1.57.11';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -342,6 +221,7 @@ if ( ! function_exists( 'mmi_shared_lib_winner' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_lib_autoload' ) ) {
+	/** spl_autoload callback: require $class from the winning candidate's directory, if its class map has it. */
 	function mmi_shared_lib_autoload( string $class ): void {
 		$winner = mmi_shared_lib_winner();
 
@@ -419,8 +299,8 @@ if ( ! function_exists( 'mmi_shared_lib_private_dir' ) ) {
 	 * every host) under an unguessable name: `mmi-private-<32 hex>`. The
 	 * name is the protection that works everywhere; the .htaccess/index.php
 	 * written inside are extra layers for Apache and directory listings.
-	 * nginx never reads .htaccess — that's exactly how the old `mmi-json/`
-	 * and `mmi-packages/` ended up publicly downloadable (found 2026-09-26).
+	 * nginx never reads .htaccess, so a folder with a guessable name is
+	 * downloadable there whatever its .htaccess says.
 	 *
 	 * The directory itself is the record of its name: whichever
 	 * `mmi-private-*` exists is the one in use. Nothing is stored in the
@@ -489,8 +369,8 @@ if ( ! function_exists( 'mmi_shared_lib_guard_dir' ) ) {
 if ( ! function_exists( 'mmi_shared_lib_merge_dir' ) ) {
 	/**
 	 * Move everything under $from into $to (newer file wins on a clash),
-	 * recursing into subfolders, then remove $from. The legacy public
-	 * folder's own .htaccess/index.php are dropped, not carried over.
+	 * recursing into subfolders, then remove $from. The public folder's own
+	 * .htaccess/index.php are dropped, not carried over.
 	 */
 	function mmi_shared_lib_merge_dir( string $from, string $to ): void {
 		$from = trailingslashit( $from );
@@ -521,9 +401,9 @@ if ( ! function_exists( 'mmi_shared_lib_merge_dir' ) ) {
 if ( ! function_exists( 'mmi_shared_lib_private_subdir' ) ) {
 	/**
 	 * A named folder inside the private root, created and guarded on first
-	 * use. If $legacy (an old public directory) still exists, its files are
-	 * moved in — newer copy wins — and it is removed once empty, so an
-	 * upgrade takes the old public copies off the web by itself.
+	 * use. If $legacy (a public directory older plugin copies write to) exists,
+	 * its files are moved in — newer copy wins — and it is removed once empty,
+	 * so public copies come off the web by themselves.
 	 *
 	 * @param  string $name   Folder name, e.g. 'json'.
 	 * @param  string $legacy Absolute path of the old public directory, or ''.
@@ -552,8 +432,8 @@ if ( ! function_exists( 'mmi_shared_lib_private_subdir' ) ) {
 		}
 		mmi_shared_lib_guard_dir( $dir );
 
-		// A stale plugin copy may have re-created the legacy folder after the
-		// move — fold anything it wrote back in, then remove it.
+		// A stale plugin copy can re-create the public folder after the move:
+		// fold anything it wrote back in, then remove it.
 		if ( $legacy !== '' && is_dir( $legacy ) ) {
 			mmi_shared_lib_merge_dir( $legacy, $dir );
 		}
@@ -575,14 +455,9 @@ if ( ! function_exists( 'mmi_shared_lib_json_dir' ) ) {
 	 * mmi_shared_lib_log_dir()'s pattern and needs no WP bootstrap to have
 	 * finished loading.
 	 *
-	 * Before this function existed, the fallback was copy-pasted at every
-	 * call site — two of those copies had silently drifted to a different,
-	 * nonexistent directory (WP_PLUGIN_DIR . '/mmi-data-pipeline/storage/json/'),
-	 * and one had no usable fallback at all (bare ''), which together broke
-	 * every scheduled/manual product import, several non-product data-type
-	 * imports, Attribute Mapping, and the Xchange/SkuPort stock-reconciliation
-	 * feed_sync phase — all silently, since a missing file just looks like an
-	 * empty feed rather than an error. See changelog for the incident.
+	 * Call this rather than building the path at a call site: a missing feed
+	 * file reads as an empty feed, not an error, so a copy that drifts to
+	 * another directory breaks imports silently.
 	 */
 	function mmi_shared_lib_json_dir(): string {
 		// Override for fixture tests (scripts/skuport-plugivery/), which
@@ -590,7 +465,7 @@ if ( ! function_exists( 'mmi_shared_lib_json_dir' ) ) {
 		if ( defined( 'MMI_JSON_PATH' ) ) {
 			return trailingslashit( MMI_JSON_PATH );
 		}
-		// Private since 2026-09-26 (ADR-0012): the old public uploads/mmi-json/
+		// Private (ADR-0012): a public uploads/mmi-json/ left by older copies
 		// is moved in on first call and removed.
 		return mmi_shared_lib_private_subdir( 'json', WP_CONTENT_DIR . '/uploads/mmi-json' );
 	}
@@ -630,6 +505,7 @@ if ( defined( 'ABSPATH' ) || defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * actually runs.
  */
 if ( ! function_exists( 'mmi_shared_update_client_bootstrap' ) ) {
+	/** Hook MMI_Plugin_Update_Client into WordPress's update check, plugin info popup and license changes. */
 	function mmi_shared_update_client_bootstrap(): void {
 		add_filter( 'pre_set_site_transient_update_plugins', [ 'MMI_Plugin_Update_Client', 'check_for_updates' ] );
 		add_filter( 'plugins_api', [ 'MMI_Plugin_Update_Client', 'plugin_info' ], 20, 3 );
@@ -654,16 +530,6 @@ if ( defined( 'ABSPATH' ) && ! has_filter( 'http_request_args', [ 'MMI_Plugin_Up
 }
 
 /**
- * ── WC product filter bar: pill-count AJAX endpoint ─────────────────────
- *
- * MMI_WcFilterBar (js/shared/wc-product-filter-bar.js) fires this action on
- * its own, unconditionally, whenever the filter bar's markup is present on
- * the page — it has no idea which plugin rendered that markup. Registered
- * once here, function_exists()-guarded like the licensing helpers above,
- * rather than per-plugin, so it works regardless of which MMI plugin(s)
- * happen to be active.
- */
-/**
  * ── License activation UI: AJAX handlers ─────────────────────────────────
  *
  * MMI_License_UI itself is lazily autoloaded like any other class here, but
@@ -674,6 +540,7 @@ if ( defined( 'ABSPATH' ) && ! has_filter( 'http_request_args', [ 'MMI_Plugin_Up
  * class-string callable here doesn't force it to load.
  */
 if ( ! function_exists( 'mmi_shared_license_ui_bootstrap' ) ) {
+	/** Register the License panel's activate/deactivate AJAX actions. */
 	function mmi_shared_license_ui_bootstrap(): void {
 		add_action( 'wp_ajax_mmi_activate_license', [ 'MMI_License_UI', 'ajax_activate' ] );
 		add_action( 'wp_ajax_mmi_deactivate_license', [ 'MMI_License_UI', 'ajax_deactivate' ] );
@@ -689,20 +556,20 @@ if ( ! function_exists( 'mmi_shared_license_ui_bootstrap' ) ) {
  * so a key deleted/suspended/expired on the license server stops unlocking
  * plugins here. Weekly is only the backstop: the server pushes a re-check
  * when staff change a license, and a check fires at expiry (both in
- * MMI_License_Recheck). Before this, the only daily check lived in mmi-admin's
- * MMI_License_Cron — which customer sites never have — and it only looked
- * at 'mmi-suite'. Where mmi-admin IS active, MMI_License_Cron owns the
- * daily run (it adds the admin email), so the shared daily event stands
+ * MMI_License_Recheck). Where mmi-admin is active, its MMI_License_Cron
+ * owns the daily run (it adds the admin email), so the shared event stands
  * down there. The _now hook is the one-off event
  * mmi_license_maybe_revalidate() queues from a License panel view.
  */
 if ( ! function_exists( 'mmi_shared_license_revalidate_bootstrap' ) ) {
+	/** Hook the on-demand and weekly revalidation events, and keep the weekly one scheduled. */
 	function mmi_shared_license_revalidate_bootstrap(): void {
 		add_action( 'mmi_shared_license_revalidate_now', 'mmi_license_revalidate_all' );
 		add_action( 'mmi_shared_license_revalidate', 'mmi_shared_license_revalidate_daily' );
 		add_action( 'init', 'mmi_shared_license_revalidate_schedule' );
 	}
 
+	/** Handler for the weekly mmi_shared_license_revalidate event; skipped where MMI_License_Cron runs. */
 	function mmi_shared_license_revalidate_daily(): void {
 		if ( class_exists( 'MMI_License_Cron' ) ) {
 			return;
@@ -710,13 +577,14 @@ if ( ! function_exists( 'mmi_shared_license_revalidate_bootstrap' ) ) {
 		mmi_license_revalidate_all();
 	}
 
+	/** On init: make sure mmi_shared_license_revalidate runs weekly, at a per-site offset. */
 	function mmi_shared_license_revalidate_schedule(): void {
 		$recurrence = wp_get_schedule( 'mmi_shared_license_revalidate' );
 		if ( $recurrence === 'weekly' ) {
 			return;
 		}
 		if ( $recurrence ) {
-			// Sites scheduled before 1.35.0 run daily.
+			// Any other recurrence (a daily schedule) is replaced with weekly.
 			wp_clear_scheduled_hook( 'mmi_shared_license_revalidate' );
 		}
 		// Deterministic per-site 0-12h offset — same thundering-herd spread
@@ -734,12 +602,13 @@ if ( ! function_exists( 'mmi_shared_license_revalidate_bootstrap' ) ) {
  * licenses change, plus on admin_init as a cheap self-heal.
  */
 if ( ! function_exists( 'mmi_shared_license_recheck_bootstrap' ) ) {
+	/** Register the recheck REST route and keep the expiry check aimed when licenses change. */
 	function mmi_shared_license_recheck_bootstrap(): void {
 		add_action( 'rest_api_init', [ 'MMI_License_Recheck', 'register_route' ] );
 		// The hook name as a literal (= MMI_License_Recheck::EXPIRY_HOOK, checked
-		// by tests/scenario8): reading the class constant here autoloaded the
-		// class while the FIRST plugin's copy was still loading, which pinned
-		// every shared class to that copy before newer copies had registered.
+		// by tests/scenario8): reading the class constant here would autoload
+		// the class while the first plugin's copy is still loading, pinning
+		// every shared class to that copy before newer copies register.
 		add_action( 'mmi_shared_license_revalidate_expiry', 'mmi_license_revalidate_all' );
 		foreach ( [ 'mmi_license_revalidated', 'mmi_license_client_activated', 'mmi_license_client_deactivated', 'admin_init' ] as $hook ) {
 			add_action( $hook, [ 'MMI_License_Recheck', 'schedule_expiry_check' ], 20 );
@@ -755,13 +624,25 @@ if ( ! function_exists( 'mmi_shared_license_recheck_bootstrap' ) ) {
  * the class itself comes from the version-negotiated winner.
  */
 if ( ! function_exists( 'mmi_shared_audit_log_bootstrap' ) && defined( 'ABSPATH' ) ) {
+	/** plugins_loaded: let MMI_Audit_Log register its hooks. */
 	function mmi_shared_audit_log_bootstrap(): void {
 		MMI_Audit_Log::register_hooks();
 	}
 	add_action( 'plugins_loaded', 'mmi_shared_audit_log_bootstrap', 1 );
 }
 
+/**
+ * ── WC product filter bar: pill-count AJAX endpoint ─────────────────────
+ *
+ * MMI_WcFilterBar (js/shared/wc-product-filter-bar.js) fires this action on
+ * its own, unconditionally, whenever the filter bar's markup is present on
+ * the page — it has no idea which plugin rendered that markup. Registered
+ * once here, function_exists()-guarded like the licensing helpers above,
+ * rather than per-plugin, so it works regardless of which MMI plugin(s)
+ * happen to be active.
+ */
 if ( ! function_exists( 'mmi_shared_ajax_get_wc_product_filter_counts' ) ) {
+	/** AJAX: the filter bar's pill counts across all products (manage_options + mmi_ajax_nonce). */
 	function mmi_shared_ajax_get_wc_product_filter_counts(): void {
 		check_ajax_referer( 'mmi_ajax_nonce', 'nonce' );
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -787,6 +668,7 @@ if ( ! function_exists( 'mmi_shared_ajax_get_wc_product_filter_counts' ) ) {
  * Revisit if a future consumer needs a different (stricter) gate.
  */
 if ( ! function_exists( 'mmi_shared_ajax_get_taxonomy_terms' ) ) {
+	/** AJAX: terms for the posted taxonomy slugs (manage_woocommerce + mmi_ajax_nonce). */
 	function mmi_shared_ajax_get_taxonomy_terms(): void {
 		check_ajax_referer( 'mmi_ajax_nonce', 'nonce' );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -801,9 +683,12 @@ if ( ! function_exists( 'mmi_shared_ajax_get_taxonomy_terms' ) ) {
 	add_action( 'wp_ajax_mmi_get_taxonomy_terms', 'mmi_shared_ajax_get_taxonomy_terms' );
 }
 
-// Condition builder's "Load saved conditions" — every saved set in the suite,
-// via the 'mmi_condition_library' filter (see MMI_Condition_Builder).
 if ( ! function_exists( 'mmi_shared_ajax_condition_library' ) ) {
+	/**
+	 * AJAX: the condition builder's "Load saved conditions" list — every saved
+	 * set in the suite, via the 'mmi_condition_library' filter
+	 * (MMI_Condition_Builder::ajax_library() does the checks).
+	 */
 	function mmi_shared_ajax_condition_library(): void {
 		if ( ! class_exists( 'MMI_Condition_Builder' ) ) {
 			wp_send_json_error( array( 'message' => 'Condition builder unavailable' ) );
@@ -824,6 +709,7 @@ if ( ! function_exists( 'mmi_shared_ajax_condition_library' ) ) {
  * so this wrapper only needs to exist because a class has no hook of its own.
  */
 if ( ! function_exists( 'mmi_shared_ajax_guest_customer_convert' ) ) {
+	/** AJAX: hand off to MMI_Guest_Customer_Converter::ajax_convert(), which checks nonce and capability. */
 	function mmi_shared_ajax_guest_customer_convert(): void {
 		MMI_Guest_Customer_Converter::ajax_convert();
 	}
@@ -861,6 +747,7 @@ if ( ! function_exists( 'mmi_shared_assets_candidates' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_register' ) ) {
+	/** Add this copy's assets folder as a candidate to serve the shared CSS/JS. */
 	function mmi_shared_assets_register( string $version, string $dir, string $url ): void {
 		$candidates   =& mmi_shared_assets_candidates();
 		$candidates[] = array(
@@ -880,6 +767,7 @@ if ( defined( 'ABSPATH' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_winner' ) ) {
+	/** The highest-version assets candidate (dir, url, version), chosen once per request. */
 	function mmi_shared_assets_winner(): array {
 		static $winner = null;
 		if ( $winner === null ) {
@@ -897,6 +785,7 @@ if ( ! function_exists( 'mmi_shared_assets_winner' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_should_enqueue_category_guard' ) ) {
+	/** True only on the WooCommerce product-category screen (edit-tags.php, product_cat). */
 	function mmi_shared_assets_should_enqueue_category_guard( string $hook ): bool {
 		if ( 'edit-tags.php' !== $hook ) {
 			return false;
@@ -908,6 +797,11 @@ if ( ! function_exists( 'mmi_shared_assets_should_enqueue_category_guard' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
+	/**
+	 * admin_enqueue_scripts (priority 5): register the shared handles from the
+	 * winning copy, apply shipped Style Manager tokens, and enqueue the assets
+	 * every admin page gets (column resizer, notice anchor, category guard).
+	 */
 	function mmi_shared_assets_enqueue( $hook ): void {
 		if ( ! is_admin() ) {
 			return;
@@ -1029,6 +923,7 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_body_class' ) ) {
+	/** admin_body_class: add `mmi-page` (and Button Styles classes) on every ?page=mmi-* screen. */
 	function mmi_shared_assets_body_class( string $classes ): string {
 		$page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
 		if ( strncmp( $page, 'mmi-', 4 ) === 0 ) {
@@ -1094,6 +989,7 @@ if ( ! defined( 'MMI_FEATURE_GATE_HOOKS_REGISTERED' ) && defined( 'ABSPATH' ) ) 
  */
 
 if ( ! function_exists( 'mmi_shared_assets_is_mmi_page' ) ) {
+	/** True on an admin screen whose ?page= starts with mmi-. */
 	function mmi_shared_assets_is_mmi_page(): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		return is_admin() && strncmp( $page, 'mmi-', 4 ) === 0;
@@ -1180,6 +1076,7 @@ if ( ! function_exists( 'mmi_shared_assets_print_lazy_config' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_defer_footer_scripts' ) ) {
+	/** On MMI pages, mark footer scripts from mmi-* plugins `defer` unless they already set a strategy. */
 	function mmi_shared_assets_defer_footer_scripts(): void {
 		if ( ! mmi_shared_assets_is_mmi_page() ) {
 			return;
@@ -1198,6 +1095,7 @@ if ( ! function_exists( 'mmi_shared_assets_defer_footer_scripts' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_assets_drop_command_palette' ) ) {
+	/** On MMI pages, dequeue every non-MMI script that depends on wp-commands, plus its style. */
 	function mmi_shared_assets_drop_command_palette(): void {
 		if ( ! mmi_shared_assets_is_mmi_page() ) {
 			return;
@@ -1267,6 +1165,7 @@ if ( ! function_exists( 'mmi_shared_ajax_refresh_nonces' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_nonce_refresh_register_script' ) ) {
+	/** Register mmi-nonce-refresh.js from the winning copy with its AJAX action and nonce life. */
 	function mmi_shared_nonce_refresh_register_script(): void {
 		$winner = mmi_shared_assets_winner();
 		$file   = 'js/shared/mmi-nonce-refresh.js';
@@ -1518,6 +1417,7 @@ if ( ! function_exists( 'mmi_shared_menu_icon' ) ) {
 }
 
 if ( ! function_exists( 'mmi_shared_menu_add_parent' ) ) {
+	/** admin_menu (priority 1): add the "MannMade" top-level menu (mmi-dashboard) for manage_options users. */
 	function mmi_shared_menu_add_parent(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;

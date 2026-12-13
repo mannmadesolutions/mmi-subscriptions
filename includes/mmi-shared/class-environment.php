@@ -39,6 +39,9 @@ if ( ! class_exists( 'MMI_Environment' ) ) {
 			return wp_get_environment_type();
 		}
 
+		/**
+		 * True only on a site whose environment type is 'production' (the WordPress default).
+		 */
 		public static function is_production(): bool {
 			return self::get_environment() === 'production';
 		}

@@ -3,11 +3,9 @@
  * MMI_Notifications — one store, one dashboard and one daily email for
  * everything the suite wants a site owner to know.
  *
- * Before this (lib 1.53.0, 2026-11-26) every plugin mailed the site admin on
- * its own schedule: hourly cron alarms, a mail per release, per-run
- * reports. A site with several MMI plugins got a dozen-plus mails a day.
- * Now a plugin calls notify() instead of wp_mail() for anything addressed to
- * the site owner, and the owner gets:
+ * A plugin calls notify() instead of wp_mail() for anything addressed to the
+ * site owner (cron alarms, release notes, run reports), so a site with several
+ * MMI plugins doesn't send a dozen-plus separate mails a day. The owner gets:
  *
  *   - the dashboard (render_dashboard()), always current;
  *   - one summary email a day per channel (send_digest(), the same sections
@@ -275,6 +273,7 @@ class MMI_Notifications {
 		return (array) apply_filters( 'mmi_notifications_channels', $channels );
 	}
 
+	/** The channel when it is registered on this site, else 'suite'. */
 	private static function resolve_channel( string $channel ): string {
 		return isset( self::channels()[ $channel ] ) ? $channel : 'suite';
 	}
@@ -338,6 +337,7 @@ class MMI_Notifications {
 		return $sent;
 	}
 
+	/** "[MannMade] Daily summary: 1 critical, 3 warnings", or "… all clear". */
 	private static function digest_subject( string $label, array $counts ): string {
 		$parts = array();
 		if ( $counts['critical'] ) {
@@ -387,6 +387,7 @@ class MMI_Notifications {
 		}
 	}
 
+	/** Sends HTML mail to the channel's recipients. False when there are none or wp_mail() fails. */
 	private static function mail( string $channel, string $subject, string $html ): bool {
 		$to = self::recipients( $channel );
 		if ( ! $to ) {
@@ -561,6 +562,7 @@ class MMI_Notifications {
 		echo '</div></div>';
 	}
 
+	/** The suite-standard section header band on the dashboard. */
 	private static function section_header( string $icon, string $title, string $description ): void {
 		printf(
 			'<div class="mmi-section-header"><h3 class="mmi-process-section-header"><span class="dashicons %1$s" aria-hidden="true"></span> %2$s</h3><p class="mmi-process-section-description">%3$s</p></div>',
@@ -570,6 +572,10 @@ class MMI_Notifications {
 		);
 	}
 
+	/**
+	 * The line under the dashboard saying when the summary email goes out and to
+	 * whom, with Preview and Send it now, plus the result notice after a send.
+	 */
 	private static function render_email_line( string $channel ): void {
 		$to   = self::recipients( $channel );
 		$last = (string) MMI_Settings::get( self::LAST_DIGEST_PREFIX . $channel, '' );
@@ -602,7 +608,7 @@ class MMI_Notifications {
 		echo '</div>';
 
 		if ( isset( $_GET['mmi_summary_sent'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- display flag only.
-			$ok = $_GET['mmi_summary_sent'] === '1'; // phpcs:ignore WordPress.Security.NonceVerification
+			$ok = $_GET['mmi_summary_sent'] === '1'; // phpcs:ignore WordPress.Security.NonceVerification -- display flag only, compared to '1' and never stored.
 			printf(
 				'<div class="notice inline %1$s"><p>%2$s</p></div>',
 				$ok ? 'notice-success' : 'notice-error',
@@ -649,6 +655,7 @@ class MMI_Notifications {
 		);
 	}
 
+	/** One open problem on the dashboard: severity pill, source, title, body, Open and Dismiss. */
 	private static function render_problem( array $row, string $channel ): void {
 		$severity = $row['severity'] === 'critical' ? 'critical' : 'warning';
 		$pill     = $severity === 'critical' ? __( 'Critical', 'mmi-shared' ) : __( 'Warning', 'mmi-shared' );
@@ -710,6 +717,7 @@ class MMI_Notifications {
 		return array_shift( $paras ) . '<details class="mmi-notify-details"><summary>' . esc_html__( 'Details', 'mmi-shared' ) . '</summary>' . implode( '', $paras ) . '</details>';
 	}
 
+	/** A stored UTC datetime in the site's timezone and $format; '' when empty. */
 	private static function local_time( ?string $utc, string $format ): string {
 		if ( ! $utc ) {
 			return '';
@@ -744,6 +752,7 @@ class MMI_Notifications {
 		delete_transient( 'mmi_notifications_digest_lock' );
 	}
 
+	/** Deletes up to 1000 problems resolved more than KEEP_DAYS ago. */
 	private static function prune(): void {
 		global $wpdb;
 		$table = self::table();
@@ -755,20 +764,24 @@ class MMI_Notifications {
 		);
 	}
 
+	/** True when the user has the 'mmi_notifications_required_capability' capability (manage_options by default). */
 	private static function can_manage(): bool {
 		return current_user_can( (string) apply_filters( 'mmi_notifications_required_capability', 'manage_options' ) );
 	}
 
+	/** The ?channel= of the request, or 'suite' when it isn't registered here. */
 	private static function request_channel(): string {
 		return self::resolve_channel( sanitize_key( wp_unslash( $_GET['channel'] ?? 'suite' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification -- callers verify the nonce first.
 	}
 
+	/** Redirects to the channel's dashboard with $args added, and exits. */
 	private static function back( string $channel, array $args = array() ): void {
 		$url = self::channels()[ $channel ]['url'] ?? admin_url();
 		wp_safe_redirect( add_query_arg( $args, $url ) );
 		exit;
 	}
 
+	/** admin-post handler: dismisses one notice after the nonce and capability check. */
 	public static function handle_dismiss(): void {
 		$id = absint( $_GET['id'] ?? 0 );
 		check_admin_referer( self::DISMISS_ACTION . '_' . $id );
@@ -782,6 +795,7 @@ class MMI_Notifications {
 		self::back( self::request_channel() );
 	}
 
+	/** admin-post handler: sends the channel's summary now, even with nothing new. */
 	public static function handle_send_now(): void {
 		check_admin_referer( self::SEND_ACTION );
 		if ( ! self::can_manage() ) {
@@ -791,6 +805,7 @@ class MMI_Notifications {
 		self::back( $channel, array( 'mmi_summary_sent' => self::send_digest( $channel, true ) ? '1' : '0' ) );
 	}
 
+	/** admin-post handler: shows the summary email as it would go out now, covering what's new since the last send. */
 	public static function handle_preview(): void {
 		check_admin_referer( self::PREVIEW_ACTION );
 		if ( ! self::can_manage() ) {
@@ -805,6 +820,7 @@ class MMI_Notifications {
 
 	/* ── Storage ─────────────────────────────────────────────────────────── */
 
+	/** The notifications table name, creating the table on the first call of a request if it's missing. */
 	private static function table(): string {
 		global $wpdb;
 		$table = $wpdb->prefix . 'mmi_notifications';

@@ -57,34 +57,42 @@ class MMI_Logger {
 
 	/* ── Public API ────── */
 
+	/** Writes a DEBUG line to {$category}.log; dropped unless the minimum level is lowered to DEBUG. */
 	public static function debug( $message, $context = array(), $category = 'general', $source = '' ) {
 		self::log( self::LOG_LEVEL_DEBUG, $message, $context, $category, $source );
 	}
 
+	/** Writes an INFO line to {$category}.log. Secrets in the message and context are redacted. */
 	public static function info( $message, $context = array(), $category = 'general', $source = '' ) {
 		self::log( self::LOG_LEVEL_INFO, $message, $context, $category, $source );
 	}
 
+	/** Writes a WARN line to {$category}.log. Secrets in the message and context are redacted. */
 	public static function warn( $message, $context = array(), $category = 'general', $source = '' ) {
 		self::log( self::LOG_LEVEL_WARN, $message, $context, $category, $source );
 	}
 
+	/** Writes an ERROR line to {$category}.log. Secrets in the message and context are redacted. */
 	public static function error( $message, $context = array(), $category = 'general', $source = '' ) {
 		self::log( self::LOG_LEVEL_ERROR, $message, $context, $category, $source );
 	}
 
+	/** The lowest level written this request (a LOG_LEVEL_* constant; INFO by default). */
 	public static function get_min_level() {
 		return self::$min_level;
 	}
 
+	/** Sets the lowest level written for the rest of this request (a LOG_LEVEL_* constant). */
 	public static function set_min_level( $level ) {
 		self::$min_level = $level;
 	}
 
+	/** Turns all logging on or off for the rest of this request. */
 	public static function set_enabled( $enabled ) {
 		self::$enabled = (bool) $enabled;
 	}
 
+	/** Deletes one category's log file; true when it is gone, false when logging is off or unlink failed. */
 	public static function clear( $category = 'general' ) {
 		if ( ! self::$enabled ) {
 			return false;
@@ -98,6 +106,7 @@ class MMI_Logger {
 		return @unlink( $log_file );
 	}
 
+	/** Absolute path of the log file for $category ({category}.log in the log directory). */
 	public static function get_log_file( $category = 'general' ) {
 		$log_dir = self::get_log_dir();
 		return trailingslashit( $log_dir ) . sanitize_file_name( $category ) . '.log';
@@ -116,6 +125,7 @@ class MMI_Logger {
 
 	/* ── Private Methods ────── */
 
+	/** Formats and appends one entry when logging is on and $level is at or above the minimum, then trims the file if it is over MAX_LOG_SIZE. */
 	private static function log( $level, $message, $context = array(), $category = 'general', $source = '' ) {
 		if ( ! self::$enabled || $level < self::$min_level ) {
 			return;
@@ -128,6 +138,7 @@ class MMI_Logger {
 		self::rotate_if_needed( $category );
 	}
 
+	/** One log line: UTC timestamp with microseconds, level, optional source, redacted message and " | key=value" context. */
 	private static function format_entry( $level, $message, $context = array(), $source = '' ) {
 		$timestamp     = gmdate( 'Y-m-d H:i:s', time() );
 		$microseconds  = explode( ' ', microtime() )[0];
@@ -153,6 +164,7 @@ class MMI_Logger {
 		return $entry . "\n";
 	}
 
+	/** The message with secrets redacted and markup limited to what wp_kses_post() allows. */
 	private static function sanitize_message( $message ) {
 		return wp_kses_post( self::redact_string( (string) $message ) );
 	}
@@ -235,11 +247,13 @@ class MMI_Logger {
 		return $value;
 	}
 
+	/** True when a context key is one of SECRET_EXACT_KEYS or contains a SECRET_NAME_PATTERN word. */
 	private static function is_secret_key( string $key ): bool {
 		return in_array( strtolower( $key ), self::SECRET_EXACT_KEYS, true )
 			|| (bool) preg_match( '/' . self::SECRET_NAME_PATTERN . '/i', $key );
 	}
 
+	/** Context as "key=value, …" (arrays as JSON) after redaction. */
 	private static function format_context( $context ) {
 		$parts = array();
 
@@ -260,6 +274,7 @@ class MMI_Logger {
 		return self::redact_string( implode( ', ', $parts ) );
 	}
 
+	/** Appends the entry under an exclusive lock, creating and guarding the log directory first; retries MAX_RETRIES times, then reports to the PHP error log. */
 	private static function write_log( $entry, $category ) {
 		$log_dir = self::get_log_dir();
 		if ( ! is_dir( $log_dir ) ) {
@@ -294,6 +309,7 @@ class MMI_Logger {
 		return false;
 	}
 
+	/** Once the file reaches MAX_LOG_SIZE, keeps its newest half (from a line start) behind a truncation notice, in place. */
 	private static function rotate_if_needed( $category ) {
 		$log_file = self::get_log_file( $category );
 

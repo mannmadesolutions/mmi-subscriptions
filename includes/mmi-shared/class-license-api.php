@@ -19,7 +19,7 @@
  *     — Calls MMI_License_Client which POSTs to mannmade.us via wp_remote_post().
  *
  * The normalise() helper bridges the two response shapes so every caller
- * (class-license-hub.php, cron, etc.) always gets a consistent array with
+ * (MMI_License_Manager in plugins such as mmi-rtsm, cron, etc.) always gets a consistent array with
  * a `license` stdClass object and a `days_remaining` integer.
  *
  * Usage anywhere in the plugin suite:
@@ -136,6 +136,10 @@ class MMI_License_API {
 
     /* ── Local trial creation (license server only) ─────────────────────── */
 
+    /**
+     * Create a 14-day trial in MMI_License_Manager and activate it for $domain
+     * in-process, returning the same shape MMI_License_Client::start_trial() does.
+     */
     private static function start_trial_local( string $email, string $scope, string $domain ): array {
         if ( ! class_exists( 'MMI_License_Manager' ) ) {
             return [ 'success' => false, 'error' => 'License Manager unavailable.' ];
@@ -168,10 +172,9 @@ class MMI_License_API {
     /* ── Response normalisation ─────────────────────────────────────────── */
 
     /**
-     * Normalise an activate/validate response so callers like
-     * MMI_License_Hub::build_minimal_status_html() can always be called
-     * without knowing whether the response came from the local manager or
-     * the remote client.
+     * Normalise an activate/validate response so callers (mmi-rtsm's license
+     * manager, for one) can build their license panel without knowing whether
+     * the response came from the local manager or the remote client.
      *
      * MMI_License_Manager returns a `license` DB row object plus `days_remaining`.
      * MMI_License_Client returns flat scalar keys (`license_type`, `expiry_date`, …).

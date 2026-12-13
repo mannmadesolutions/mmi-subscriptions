@@ -23,11 +23,13 @@ abstract class MMI_Model {
 	protected $dirty = array();
 	protected $original = array();
 
+	/** Wraps one row (column => value); the row also becomes the clean baseline for dirty tracking. */
 	public function __construct( $data = array() ) {
 		$this->data     = $data;
 		$this->original = $data;
 	}
 
+	/** The subclass's table with the site's table prefix. */
 	protected static function get_table_name() {
 		global $wpdb;
 		return $wpdb->prefix . static::$table_name;
@@ -120,6 +122,11 @@ abstract class MMI_Model {
 
 	protected static $timestamp_columns_cache = array();
 
+	/**
+	 * Whether $table has created_at / updated_at, looked up once per table per request.
+	 *
+	 * @return array{created_at: bool, updated_at: bool}
+	 */
 	protected static function has_timestamp_columns( $table ) {
 		if ( ! isset( self::$timestamp_columns_cache[ $table ] ) ) {
 			global $wpdb;
@@ -132,6 +139,12 @@ abstract class MMI_Model {
 		return self::$timestamp_columns_cache[ $table ];
 	}
 
+	/**
+	 * Inserts the row when it has no primary key yet, otherwise updates only the
+	 * changed columns. Stamps created_at/updated_at when the table has them.
+	 *
+	 * @return static|false The model, or false when the query failed.
+	 */
 	public function save() {
 		global $wpdb;
 		$table   = static::get_table_name();
@@ -186,6 +199,7 @@ abstract class MMI_Model {
 		}
 	}
 
+	/** Deletes the row; rows deleted, or false when it has no primary key or the query failed. */
 	public function delete() {
 		global $wpdb;
 		$table = static::get_table_name();
@@ -198,6 +212,7 @@ abstract class MMI_Model {
 		return false;
 	}
 
+	/** Reloads the row from the table and drops unsaved changes (a no-op when the row is gone). */
 	public function refresh() {
 		$pk = static::$primary_key;
 
@@ -213,11 +228,13 @@ abstract class MMI_Model {
 		return $this;
 	}
 
+	/** True once the row has a primary key, i.e. it was loaded or saved. */
 	public function exists() {
 		$pk = static::$primary_key;
 		return ! empty( $this->data[ $pk ] );
 	}
 
+	/** True when $field (or, with no argument, any column) changed since the last load or save. */
 	public function is_dirty( $field = null ) {
 		if ( $field === null ) {
 			return ! empty( $this->dirty );
@@ -226,10 +243,12 @@ abstract class MMI_Model {
 		return in_array( $field, $this->dirty );
 	}
 
+	/** A column value, or null when the row has no such column. */
 	public function __get( $key ) {
 		return $this->data[ $key ] ?? null;
 	}
 
+	/** Sets a column and marks it changed for the next save(). */
 	public function __set( $key, $value ) {
 		if ( ! isset( $this->data[ $key ] ) || $this->data[ $key ] !== $value ) {
 			$this->data[ $key ] = $value;
@@ -240,14 +259,17 @@ abstract class MMI_Model {
 		}
 	}
 
+	/** True when the column is set and not null. */
 	public function __isset( $key ) {
 		return isset( $this->data[ $key ] );
 	}
 
+	/** The row as column => value. */
 	public function to_array() {
 		return $this->data;
 	}
 
+	/** The row as a JSON string. */
 	public function to_json() {
 		return json_encode( $this->data );
 	}

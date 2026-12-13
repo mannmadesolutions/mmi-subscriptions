@@ -9,135 +9,31 @@
  * Every field below is bound to a CSS custom property that mmi-suite-common.css
  * consumes with a `var(--mmi-x, <fallback>)` pattern. Each field's 'default'
  * is that same fallback value, so an unshipped install (published_tokens()
- * reads an empty array from a nonexistent tokens file) renders identically
- * to today, and a first Ship with nothing changed by hand is a visual no-op.
+ * reads an empty array from a nonexistent tokens file) renders exactly as the
+ * stylesheet's own fallbacks, and a first Ship with nothing changed by hand is
+ * a visual no-op. Component tokens fall back to the shared generic tokens
+ * through nested var() (e.g. `var(--mmi-modal-radius, var(--mmi-radius-lg, 8px))`),
+ * so a Style Manager edit changes only that one component.
  *
- * Header/Cards & Footers/Tables & Rows/Buttons/Logs/Stat Tiles (2026-09-19):
- * confirmed by reading the actual rule blocks for .mmi-header/.mmi-card/
- * .mmi-uniform-table/.mmi-action-btn/.mmi-log-container/.mmi-stat-box before
- * choosing which tokens to expose, not guessed.
- *
- * Pagination/Modals (2026-09-20): .mmi-pagination-* and .mmi-modal-* previously
- * only used generic shared tokens (--mmi-radius-sm, --mmi-text-secondary,
- * etc.) with no component-specific namespace of their own, so mmi-suite-
- * common.css was edited in the same change to introduce dedicated
- * --mmi-pagination-* and --mmi-modal-* custom properties with nested var()
- * fallbacks (e.g. `var(--mmi-modal-radius, var(--mmi-radius-lg, 8px))`) —
- * an unshipped site still resolves to the exact same generic-token value as
- * before, but a Style Manager edit now changes only that one component
- * instead of every other consumer of the generic token. Added because the
- * Style Manager 100%-coverage gap analysis (memory: mmi-admin-style-manager-
- * 100pct-gap-analysis) found the schema/scanner/scaffold pipeline capped at
- * 6 of ~60+ real component families in mmi-suite-common.css, which is what
- * let mmi-data-health reinvent pagination/modal-shaped markup locally
- * (.mmi-dh-pagination) instead of reaching for the shared ones — nothing
- * surfaced that they existed. Pagination/Modals were chosen first as the two
- * components the September suite-wide audit found most fragmented (see
- * [[mmi-style-manager-deploy-audit-and-gap-closure]]).
- *
- * Badges/Collapsible Sections (2026-09-20, same session as Pagination/
- * Modals): same story — .mmi-badge had zero var()-driven properties at all
- * (padding/radius/font-size were plain hardcoded, and its background/color
- * used the shared --mmi-gray-300/--mmi-gray-700 tokens with no component
- * namespace), .mmi-collapsible-section/.mmi-section-* likewise 100%
- * hardcoded. Both refactored the same way: new dedicated custom properties
- * with a literal fallback matching the prior hardcoded value (badges) or a
- * nested var() fallback preserving the prior shared-token chain (n/a here,
- * everything badges/sections touch was already a dead-end literal, not
- * another var()). Badge state-variant colors (.success/.warning/.error/
- * .info) deliberately stay on their existing shared semantic tokens rather
- * than getting their own badge-scoped fields — those tokens are also
- * consumed by logs/stat-tiles/etc., so editing "what a badge looks like"
- * shouldn't silently also restyle every log entry.
- *
- * Toggles/Toolbar/Widget Grid (2026-09-20, continuing the same session):
- * Toggles got the same hardcoded-to-dedicated-token treatment as badges,
- * but colors only — .mmi-toggle-switch's width/height/knob-size and the
- * checked/indeterminate transform: translateX() distances are coupled
- * geometry (resize one without the other and the knob overshoots or leaves
- * a gap), not safely exposable as independent flat fields, so they're left
- * fixed; see the CSS comment there. Toolbar/Widget Grid were genuinely
- * greenfield — unlike every other group here, neither had ANY existing
- * shared class to add tokens to (per the September audit, this was a
- * design/build gap, not a schema one) — so this change also added
- * `.mmi-toolbar`/`.mmi-widget-grid`/`.mmi-widget` to mmi-suite-common.css
- * itself, modeled directly on mmi-data-health's own `.mmi-dh-toolbar`/
- * `.mmi-dh-widgets`/`.mmi-dh-widget` (same values, byte-for-byte, as its
- * first real adopter — migrated the same session, see that plugin's admin.css).
- *
- * Animations (2026-09-20, same session, added mid-turn on direct request):
- * `.mmi-animate-fadeIn` (mmi-suite-common.css's existing generic reveal
- * utility, previously a hardcoded `0.3s`/`-10px`) is this suite's canonical
- * "soft reveal for freshly-inserted content" pattern — the fix for
- * mmi-xchange-integration's PO order-row detail panel appearing with no
- * transition at all. Only duration (a `select` of the 3 existing
- * `--mmi-transition-*` speeds, not a free-text field — keeps values
- * constrained to the suite's existing timing scale rather than letting
- * every plugin drift to its own) and drop-distance are exposed; the
- * underlying keyframe shape itself isn't a token (would need a new field
- * type this schema doesn't have). `.mmi-animate-slideIn`/`-pulse` were left
- * untouched — out of scope for what was actually asked.
- *
- * Tooltips (2026-09-20, same session): `.mmi-tooltip-text` centered itself
- * via `left: 50%; margin-left: -100px` — a fixed half-of-200px offset that
- * only centers correctly at exactly 200px wide, which would have made
- * `tooltip_width` unsafe to expose (the same coupling problem as
- * .mmi-toggle-switch's geometry). Switched to `transform: translateX(-50%)`
- * instead, which centers correctly at any width — verified equivalent to
- * the old rule at the current 200px default, but now genuinely safe to
- * expose. Found while doing this: `mmi-reverb-integration` has its own
- * competing local `.mmi-tooltip .mmi-tooltip-text` (280px, left-aligned
- * text, its own box-shadow) — higher specificity than the shared bare
- * class, so it always wins there regardless of load order. An 8th
- * shared-class-name collision, on top of the 7 already documented in the
- * MMI Style Schema Audit memory — not fixed this session, noted in the
- * schema's own `tooltip_width` field so this doesn't read as a surprise
- * later ("shipped a tooltip width, reverb-integration didn't change").
- *
- * Stat Tiles expansion (2026-09-21, user request — "much more than what is
- * available currently," explicitly including gap/min-height/font-size):
- * brought this one group up to full parity with what every other group
- * already exposes (a color/spacing field for every visually distinct
- * sub-part, including state variants), rather than exceeding that bar —
- * none of the other 14 groups expose font-weight/letter-spacing/
- * text-transform/opacity/line-height either, so those stay hardcoded here
- * too, for consistency, not because they're unimportant. `min_height` and
- * the 4 state-variant gradient pairs (success/warning/error/info) are new
- * CSS properties, not just newly-exposed tokens — `.mmi-stat-box` had no
- * enforced height before, and the variants' backgrounds were hardcoded
- * literals. `stat_border_generic_color` splits the 1px outer border off
- * `--mmi-card-border-color` (nested var() fallback preserves any existing
- * Cards & Footers customization) so editing a stat tile's border doesn't
- * also silently restyle every card, per the same reasoning as Badges'
- * state-variant colors above.
- *
- * Also promoted a real base `.mmi-stats-grid { display: grid; ... }` rule
- * into mmi-suite-common.css (see that file) — it previously carried only
- * responsive breakpoint overrides, forcing every consumer to hand-roll an
- * identical base rule locally (confirmed in mmi-admin, mmi-data-health,
- * mmi-google-services, mmi-reverb-integration — same CSS Ownership gap
- * Toolbar/Widget Grid closed above). `stats_grid_gap`/`_margin`/
- * `_min_col_width` are grouped under Stat Tiles rather than a new group,
- * since class-style-usage-scanner.php's MARKER_CLASSES and
- * tab-style-manager.php's preview both key off the "stat-tiles" slug and
- * `.mmi-stats-grid` has no independent identity apart from the tiles it
- * lays out. Explicitly NOT exposed: box-shadow (rest + hover), the hover
- * lift `transform`, and `transition` timing — no field type in this schema
- * can hold a raw shadow/transform value (same limitation already noted
- * above for Animations' keyframe shapes), and approximating one with a
- * preset select wasn't asked for, so it's flagged here rather than
- * quietly built.
- *
- * Deliberately still narrower than the 198 custom properties mmi-suite-
- * common.css now defines: colors/spacing genuinely wired into these 15
- * components only (matching the 15 groups class-style-usage-scanner.php's
- * MARKER_CLASSES hard-codes, and tab-style-manager.php's preview markup) —
- * not the suite's many other, mostly-duplicate color-token families
- * (--color-*, --mmi-shadow-* vs --shadow-*, --mmi-radius-* vs
- * --border-radius-*, etc. — see the MMI Style Schema Audit memory) that a
- * later session may choose to consolidate before exposing. Every component
- * from the original 100%-coverage gap analysis is now represented here —
- * remaining suite-wide work is adoption/collision-resolution, not schema.
+ * The groups match the 15 components class-style-usage-scanner.php's
+ * MARKER_CLASSES and tab-style-manager.php's preview markup hard-code, plus
+ * "Brand colors" underneath them. What is deliberately not exposed, and why:
+ * - Badge state-variant colors (.success/.warning/.error/.info) stay on the
+ *   shared semantic tokens, which logs and stat tiles also use, so editing a
+ *   badge doesn't restyle every log entry.
+ * - .mmi-toggle-switch width/height/knob size and its translateX() distances
+ *   are coupled geometry (change one alone and the knob overshoots), so only
+ *   toggle colors are fields.
+ * - Box-shadow, transform, transition timing and keyframe shapes: no field
+ *   type here can hold a raw shadow/transform value. Animation duration is a
+ *   select of the existing `--mmi-transition-*` speeds, to keep the suite on
+ *   one timing scale.
+ * - The suite's other, mostly duplicate token families (--color-*,
+ *   --shadow-*, --border-radius-* …) stay out until they are consolidated.
+ * `.mmi-stats-grid` fields sit under Stat Tiles because the grid has no
+ * identity apart from the tiles it lays out. mmi-reverb-integration has its
+ * own higher-specificity `.mmi-tooltip .mmi-tooltip-text`, so `tooltip_width`
+ * does not change tooltips there (noted on that field).
  *
  * Ship pipeline mirrors MMI_Email_Templates' exactly: write a canonical
  * generated data file into this same directory (ui-style-tokens-default.php),
@@ -408,6 +304,7 @@ class MMI_UI_Styles {
 		return 'button_style_' . str_replace( '-', '_', $role );
 	}
 
+	/** One select field per BUTTON_ROLES entry, for the "Button Styles" schema group. */
 	private static function button_style_fields(): array {
 		$fields = array();
 		foreach ( self::BUTTON_ROLES as $role => $meta ) {

@@ -80,6 +80,7 @@
 		host.style.setProperty( '--mmi-dh', `${ d.h }px` );
 	}
 
+	/** Changes the dock setting (side, sizes), tells this page's panels, and saves it so every tab follows. */
 	function set( patch ) {
 		cur = norm( Object.assign( {}, cur, patch ) );
 		tell();

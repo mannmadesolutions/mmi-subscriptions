@@ -1,8 +1,8 @@
 /**
  * The extension's shell: the service worker (mmi-admin/docs/BROWSER_EXTENSION_PLATFORM_SCOPE.md).
  *
- * The extension is this shell plus parts, one per MMI plugin that brings one (parts/{id}/, loaded by parts.js, which
- * the store writes into the download: MMI_Browser_Extension::parts_js()). The shell holds what no part owns: the store
+ * The extension is this shell plus parts, one per MMI plugin that brings one (parts/{id}/, loaded by parts.js, a file
+ * the store generates into each download: MMI_Browser_Extension::parts_js()). The shell holds what no part owns: the store
  * and its key, every call to the store, each tab's panel state, Chrome's per-site permission, the toolbar button, the
  * bridge on the store's admin pages, and self-update of a folder copy. A part registers its message handlers and hooks
  * with mmiExt.part() from its sw-part.js; the shell routes the messages it doesn't own to the part that registered them.
@@ -50,7 +50,7 @@ const MESSAGES = {
 
 /* ── Parts ───────────────────────────────────────────────────────────── */
 
-/** The parts this copy carries (parts.js), each with what its sw-part.js registered. id → definition. */
+/** The parts this copy carries (the generated parts.js), each with what its sw-part.js registered. id → definition. */
 const parts = new Map();
 
 /**
@@ -99,6 +99,7 @@ chrome.storage.onChanged.addListener( ( ch, area ) => {
 	}
 } );
 
+/** The saved key, its id and the user it signs in as ({ token, tokenId, user }; each missing when not connected). */
 async function saved() {
 	return chrome.storage.local.get( [ 'token', 'tokenId', 'user' ] );
 }
@@ -186,12 +187,13 @@ chrome.storage.onChanged.addListener( ( ch, area ) => {
 		store = storeOf( ch.store.newValue ) || store;
 	}
 } );
+/** The store this copy is connected to (storeOf()'s { origin, base, rest, shell, connect }), once loaded; null when none. */
 async function storeNow() {
 	await storeLoaded;
 	return store;
 }
 
-/** The scripts that go on the store's admin pages: the shell's bridge and each part's (parts.js). */
+/** The scripts that go on the store's admin pages: the shell's bridge and each part's (MMI_EXT_BRIDGE, from parts.js). */
 const bridgeFiles = () => ( Array.isArray( self.MMI_EXT_BRIDGE ) && self.MMI_EXT_BRIDGE.length ? self.MMI_EXT_BRIDGE : [ 'bridge.js' ] );
 
 /** Origins the manifest already puts the bridge on (a copy downloaded from a store). */
@@ -251,6 +253,7 @@ async function buildId() {
 	return b;
 }
 
+/** Disconnects this browser: drops the key, its id, the user and the cached parts list (the store stays). */
 async function forget() {
 	await chrome.storage.local.remove( [ 'token', 'tokenId', 'user', 'parts' ] );
 }
@@ -520,8 +523,8 @@ async function reopen( tabId, url ) {
 /* ── Install, update, self-update ────────────────────────────────────── */
 
 /**
- * Installed, updated or reloaded: Chrome leaves the old bridge dead in the store's tabs already open, so the Chrome
- * extension page there couldn't connect until it was reloaded (owner 2026-11-02). The bridge goes back in, and stays
+ * Installed, updated or reloaded: Chrome cuts the bridge already in the store's open tabs off from the extension, so
+ * the Chrome extension page there can't connect until the bridge is put back (owner 2026-11-02). The bridge goes back in, and stays
  * registered on the store's admin pages. A new copy that knows no store opens connect.html to ask for it.
  */
 chrome.runtime.onInstalled.addListener( async ( details ) => {
@@ -574,6 +577,10 @@ async function busy() {
 }
 
 let updating = false;
+/**
+ * Reloads the extension from its folder when the folder holds a newer build, keeping the panels' session state for
+ * restorePanels(). Waits (badge ↻) while a page holds a part's unsaved work.
+ */
 async function selfUpdate() {
 	const [ running, disk ] = [ await buildId(), await onDisk() ];
 	if ( updating || ! running || ! disk || running === disk ) {
@@ -729,7 +736,7 @@ chrome.runtime.onMessage.addListener( ( msg, sender, reply ) => {
 /* ── The parts this copy carries ─────────────────────────────────────── */
 
 try {
-	importScripts( 'parts.js' ); // MMI_EXT_PARTS, MMI_EXT_BRIDGE, and each part's sw-part.js
+	importScripts( 'parts.js' ); // written into each download by MMI_Browser_Extension::parts_js(): MMI_EXT_PARTS, MMI_EXT_BRIDGE, and each part's sw-part.js
 } catch ( e ) {
 	// a copy without parts.js (a bare folder): the shell alone, which can connect and says no part takes the page
 }

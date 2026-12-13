@@ -100,6 +100,7 @@ window.MMI_WcFilterBar = (function ($) {
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
+    /** A pill click selects its value into the group's hidden input (a second click clears it) and fires onChanged. */
     function _attachPillHandlers() {
         $(document).on('click', SELECTORS.bar + ' .mmi-pill', function () {
             const $pill    = $(this);
@@ -119,6 +120,7 @@ window.MMI_WcFilterBar = (function ($) {
         });
     }
 
+    /** Typing in search fires onChanged after DEBOUNCE_MS; Enter fires it at once. */
     function _attachSearchHandler() {
         $(document).on('input', SELECTORS.searchInput, function () {
             const val = $(this).val();
@@ -137,6 +139,7 @@ window.MMI_WcFilterBar = (function ($) {
         });
     }
 
+    /** Min/max price inputs: marked active while filled, and fire onChanged after DEBOUNCE_MS. */
     function _attachPriceHandlers() {
         $(document).on('input', SELECTORS.priceMin + ', ' + SELECTORS.priceMax, function () {
             $(this).toggleClass('mmi-price-active', $(this).val() !== '');
@@ -145,6 +148,7 @@ window.MMI_WcFilterBar = (function ($) {
         });
     }
 
+    /** Calls the onChanged callback with the current filter params. */
     function _fireChanged() {
         if (typeof _onChanged === 'function') {
             _onChanged(getParams());
@@ -199,6 +203,7 @@ window.MMI_WcFilterBar = (function ($) {
         });
     }
 
+    /** Puts "(count)" after each pill's label in one pill group; countMap is pill value => count. */
     function _updatePillCounts(pillsSelector, countMap) {
         $(SELECTORS.bar).find(pillsSelector).find('.mmi-pill').each(function () {
             const val = $(this).data('value');

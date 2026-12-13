@@ -4,10 +4,9 @@
  * Every sortable MMI table header listens for `click`. Dragging a column's
  * resize handle ends with a mouseup, and the browser then fires a `click` on
  * the nearest common ancestor — almost always the header cell itself, since a
- * drag rarely ends on the thin handle. That click sorted the column. Each
- * table used to guard against it on its own; the suite had ~12 resize
- * implementations with 8+ handle class names, and most guards were missing
- * or half-done (see AGENTS.md → Data Tables).
+ * drag rarely ends on the thin handle. Unguarded, that click sorts the column.
+ * Per-table guards don't hold up: the suite has ~12 resize implementations
+ * with 8+ handle class names (see AGENTS.md → Data Tables).
  *
  * This guard runs once per admin page, ahead of every plugin's handlers: it
  * listens on `window` in the capture phase, which fires before any
@@ -41,12 +40,13 @@
     // A click this soon after a resize drag/handle press is never a sort.
     // Time-boxed rather than cleared on the next tick: Safari can deliver the
     // click as a separate task after pointerup, so a setTimeout(0) reset
-    // (the first version of this guard) let the sort through there.
+    // would let the sort through there.
     const SUPPRESS_WINDOW_MS = 1000;
 
     let press = null;       // { x, y, onHandle }
     let suppressUntil = 0;  // performance.now() deadline
 
+    /** True when el is (inside) a resize handle: a known handle class, or any element with the col-resize cursor. */
     function isHandle(el) {
         if (!(el instanceof Element)) return false;
         if (el.closest(HANDLE_SELECTOR)) return true;
@@ -57,12 +57,14 @@
         }
     }
 
+    /** A press: remembers where it started, and whether on a handle, when it is on a header cell. */
     function onDown(e) {
         suppressUntil = 0;
         const header = e.target instanceof Element ? e.target.closest(HEADER_SELECTOR) : null;
         press = header ? { x: e.clientX, y: e.clientY, onHandle: isHandle(e.target) } : null;
     }
 
+    /** A release: after a handle press or a drag past DRAG_THRESHOLD_PX, the next header click is swallowed. */
     function onUp(e) {
         if (!press) return;
         const moved = Math.abs(e.clientX - press.x) > DRAG_THRESHOLD_PX

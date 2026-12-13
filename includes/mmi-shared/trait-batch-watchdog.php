@@ -82,9 +82,16 @@ trait MMI_Batch_Watchdog_Trait {
 
 	/* ── Consumer contract ────────────────────────────────────────────────── */
 
+	/** Process one item; return numeric counters to add to the totals. Throw on failure. */
 	abstract protected static function batch_process_item( string $batch_key, $item, int $cursor ): array;
+
+	/** The totals array with every counter at 0. */
 	abstract protected static function batch_empty_totals( string $batch_key ): array;
+
+	/** Called once after the last item, with the final totals. */
 	abstract protected static function batch_on_complete( string $batch_key, array $totals ): void;
+
+	/** Action Scheduler group for this batch's tick and watchdog actions. */
 	abstract protected static function batch_hook_group( string $batch_key ): string;
 
 	/* ── Storage key helpers — all namespaced by $batch_key ──────────────────
@@ -93,26 +100,32 @@ trait MMI_Batch_Watchdog_Trait {
 	 * are TTL-bound and self-expire — see class-mmi-db.php.
 	 */
 
+	/** Setting key holding the queued items. */
 	private static function batch_queue_key( string $batch_key ): string {
 		return $batch_key . '_queue';
 	}
 
+	/** Setting key holding the running totals. */
 	private static function batch_totals_key( string $batch_key ): string {
 		return $batch_key . '_totals';
 	}
 
+	/** Setting key holding the current cursor and attempt number. */
 	private static function batch_cursor_key( string $batch_key ): string {
 		return $batch_key . '_cursor';
 	}
 
+	/** Setting key holding the consumer's tick hook name, for the watchdog to reschedule with. */
 	private static function batch_tick_hook_key( string $batch_key ): string {
 		return $batch_key . '_tick_hook';
 	}
 
+	/** Job-state key for the live tick's heartbeat (expires after BATCH_HEARTBEAT_TTL). */
 	private static function batch_heartbeat_key( string $batch_key ): string {
 		return $batch_key . '_heartbeat';
 	}
 
+	/** MySQL GET_LOCK() name the watchdog holds while it checks for a stall. */
 	private static function batch_lock_name( string $batch_key ): string {
 		return $batch_key . '_watchdog_lock';
 	}
@@ -258,6 +271,7 @@ trait MMI_Batch_Watchdog_Trait {
 
 	/* ── Internals ────────────────────────────────────────────────────────── */
 
+	/** Add $delta's counters onto $totals; keys not already in $totals are ignored. */
 	private static function batch_merge_totals( array $totals, array $delta ): array {
 		foreach ( $totals as $key => $value ) {
 			$totals[ $key ] = $value + ( $delta[ $key ] ?? 0 );
@@ -265,6 +279,7 @@ trait MMI_Batch_Watchdog_Trait {
 		return $totals;
 	}
 
+	/** Hand the final totals to batch_on_complete(), then delete all of this batch's state. */
 	private static function batch_finish( string $batch_key, array $totals ): void {
 		static::batch_on_complete( $batch_key, $totals );
 
@@ -328,6 +343,7 @@ trait MMI_Batch_Watchdog_Trait {
 		self::batch_schedule_tick( $batch_key, $tick_hook, $group, $stuck_cursor + 1, 1, 1 );
 	}
 
+	/** Schedule (replacing any duplicate) the tick for $cursor/$attempt; WP-Cron when Action Scheduler is absent. */
 	private static function batch_schedule_tick( string $batch_key, string $tick_hook, string $group, int $cursor, int $attempt, int $delay_seconds ): void {
 		if ( function_exists( 'as_schedule_single_action' ) ) {
 			as_unschedule_all_actions( $tick_hook, [ $batch_key, $cursor, $attempt ], $group );
@@ -337,6 +353,7 @@ trait MMI_Batch_Watchdog_Trait {
 		}
 	}
 
+	/** Schedule (replacing any pending one) the next watchdog check; WP-Cron when Action Scheduler is absent. */
 	private static function batch_schedule_watchdog( string $batch_key, string $watchdog_hook, string $group, int $delay_seconds ): void {
 		if ( function_exists( 'as_schedule_single_action' ) ) {
 			as_unschedule_all_actions( $watchdog_hook, [ $batch_key ], $group );

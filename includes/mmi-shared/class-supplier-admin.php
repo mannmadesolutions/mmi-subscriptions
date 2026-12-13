@@ -107,16 +107,19 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 
 		/* ── Shared behavior ─────────────────────────────────────────────── */
 
+		/** True when the current user has the module's capability (none set means no one). */
 		public static function user_can(): bool {
 			$cap = static::capability();
 			return $cap !== '' && current_user_can( $cap );
 		}
 
+		/** Hooks the submenu page and its assets. */
 		public static function init(): void {
 			add_action( 'admin_menu', array( static::class, 'register_submenu' ) );
 			add_action( 'admin_enqueue_scripts', array( static::class, 'enqueue_assets' ) );
 		}
 
+		/** Adds the supplier's page under the MannMade menu. */
 		public static function register_submenu(): void {
 			add_submenu_page( 'mmi-dashboard', static::supplier_label(), static::supplier_label(), static::capability(), static::PAGE_SLUG, array( static::class, 'render_page' ) );
 		}
@@ -134,11 +137,13 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 			}
 		}
 
+		/** The ?tab= key when it names one of TABS, else the first tab. */
 		public static function current_tab(): string {
-			$tab = sanitize_key( wp_unslash( $_GET['tab'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$tab = sanitize_key( wp_unslash( $_GET['tab'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation, checked against TABS
 			return array_key_exists( $tab, static::TABS ) ? $tab : (string) array_key_first( static::TABS );
 		}
 
+		/** Admin URL of one tab on this page, with any extra query args. */
 		public static function tab_url( string $tab, array $args = array() ): string {
 			return add_query_arg( array_merge( array( 'page' => static::PAGE_SLUG, 'tab' => $tab ), $args ), admin_url( 'admin.php' ) );
 		}
@@ -156,6 +161,7 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 			<?php
 		}
 
+		/** The whole page: header, tab bar, notice slot and the current tab. Nothing for users without the capability. */
 		public static function render_page(): void {
 			if ( ! static::user_can() ) {
 				return;
@@ -200,6 +206,7 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 			<?php
 		}
 
+		/** Renders a tab from the plugin's tab-{key}.php file, else from render_tab_{key}(). */
 		protected static function render_tab( string $tab ): void {
 			$file   = static::tab_dir() . 'tab-' . $tab . '.php';
 			$method = 'render_tab_' . $tab;
@@ -212,6 +219,7 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 
 		/* ── Catalog tab ─────────────────────────────────────────────────── */
 
+		/** The supplier's MMI_Pipeline_Feed_Catalog, or null when Data Pipeline isn't active. */
 		private static function catalog( string $id ) {
 			return class_exists( 'MMI_Pipeline_Feed_Catalog' ) ? MMI_Pipeline_Feed_Catalog::get( $id ) : null;
 		}
@@ -260,13 +268,13 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 			if ( ! is_readable( $path ) ) {
 				return array();
 			}
-			$handle = fopen( $path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			$handle = fopen( $path, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- seeks to the tail of a local log file, which WP_Filesystem can't do
 			if ( ! $handle ) {
 				return array();
 			}
 			fseek( $handle, max( 0, (int) filesize( $path ) - static::LOG_TAIL_BYTES ) );
 			$chunk = (string) stream_get_contents( $handle );
-			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the handle fopen() opened above
 
 			$lines = array_filter( explode( "\n", $chunk ), static fn( $l ) => strpos( $l, '[' ) === 0 );
 			if ( $level !== '' ) {
@@ -278,7 +286,7 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 		/** Read-only view of the supplier's log, newest first, filterable by level. */
 		public static function render_tab_logs(): void {
 			$levels = array( 'ERROR', 'WARN', 'INFO', 'DEBUG' );
-			$level  = strtoupper( sanitize_key( wp_unslash( $_GET['level'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$level  = strtoupper( sanitize_key( wp_unslash( $_GET['level'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter, checked against $levels
 			$level  = in_array( $level, $levels, true ) ? $level : '';
 			$lines  = static::read_log_tail( 300, $level );
 			$prefix = static::JS_PREFIX !== '' ? static::JS_PREFIX : static::supplier_id();
@@ -332,7 +340,7 @@ if ( ! class_exists( 'MMI_Supplier_Admin', false ) ) {
 				if ( class_exists( 'MMI_Audit_Log' ) ) {
 					MMI_Audit_Log::record( static::plugin_slug(), 'ajax.denied', array(
 						'outcome' => 'denied',
-						'details' => array( 'ajax_action' => sanitize_key( wp_unslash( $_REQUEST['action'] ?? '' ) ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+						'details' => array( 'ajax_action' => sanitize_key( wp_unslash( $_REQUEST['action'] ?? '' ) ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() above; the action name is only logged
 					) );
 				}
 				wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'mmi-shared' ) ), 403 );

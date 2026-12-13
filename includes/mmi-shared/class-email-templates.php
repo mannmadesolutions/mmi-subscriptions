@@ -126,6 +126,7 @@ class MMI_Email_Templates {
 		return is_array( $tokens ) ? $tokens : array();
 	}
 
+	/** True when this site has saved any override of the published tokens. */
 	public static function has_site_tokens(): bool {
 		return ! empty( self::site_tokens() );
 	}
@@ -151,6 +152,7 @@ class MMI_Email_Templates {
 		MMI_Settings::set( self::SITE_TOKENS_SETTING, $diff );
 	}
 
+	/** Drops every site override, so the published defaults apply again. */
 	public static function clear_site_tokens(): void {
 		if ( class_exists( 'MMI_Settings' ) ) {
 			MMI_Settings::delete( self::SITE_TOKENS_SETTING );
@@ -162,6 +164,7 @@ class MMI_Email_Templates {
 		self::$preview_tokens = $tokens;
 	}
 
+	/** Ends the preview staging for the rest of the request. */
 	public static function clear_preview_tokens(): void {
 		self::$preview_tokens = null;
 	}
@@ -338,6 +341,7 @@ class MMI_Email_Templates {
 		return $groups;
 	}
 
+	/** A registered sample's label, or the id itself when none has it. */
 	public static function sample_label( string $id ): string {
 		foreach ( self::get_samples() as $sample ) {
 			if ( ( $sample['id'] ?? '' ) === $id ) {
@@ -347,6 +351,7 @@ class MMI_Email_Templates {
 		return $id;
 	}
 
+	/** A registered sample's email HTML, or a short "No sample registered" note. */
 	public static function render_sample( string $id ): string {
 		foreach ( self::get_samples() as $sample ) {
 			if ( ( $sample['id'] ?? '' ) === $id && isset( $sample['render'] ) && is_callable( $sample['render'] ) ) {
@@ -394,6 +399,7 @@ class MMI_Email_Templates {
 			. '</body></html>';
 	}
 
+	/** A table-based button for email clients, or '' when the URL or label is empty. */
 	private static function cta_button_html( string $url, string $label, string $color ): string {
 		if ( $url === '' || $label === '' ) {
 			return '';
@@ -494,6 +500,7 @@ class MMI_Email_Templates {
 
 	/* ── Daily digest primitives ─────────────────────────────────────────── */
 
+	/** One big-number cell of the digest's top row, with a right border unless it's the last. */
 	public static function render_hero_cell( string $value, string $label, ?string $color = null, bool $has_border = true ): string {
 		$color        = $color ?? self::token( 'text_dark' );
 		$border_style = $has_border ? 'border-right:1px solid ' . esc_attr( self::token( 'border' ) ) . ';' : '';
@@ -503,6 +510,7 @@ class MMI_Email_Templates {
 			. '</td>';
 	}
 
+	/** One small stat cell in a process card's row (see render_process_card()). */
 	public static function render_card_stat_cell( string $value, string $label, ?string $color = null, bool $has_border = true ): string {
 		$color        = $color ?? self::token( 'text_dark' );
 		$border_style = $has_border ? 'border-right:1px solid ' . esc_attr( self::token( 'border' ) ) . ';' : '';
@@ -512,6 +520,7 @@ class MMI_Email_Templates {
 			. '</td>';
 	}
 
+	/** The muted full-width "✓ $text" row a process card can carry (its $stable_row_html). */
 	public static function render_stable_banner( string $text ): string {
 		$bg_panel = self::token( 'bg_panel' );
 		return '<tr><td colspan="12" style="padding:6px 12px;font-size:11px;color:#767676;background:' . esc_attr( $bg_panel ) . ';">'
@@ -737,17 +746,6 @@ class MMI_Email_Templates {
 	/* ── render_customer_notice() — customer-facing, WooCommerce-branded ──── */
 
 	/**
-	 * Envelope for a real customer's inbox (license trial/renewal mail,
-	 * XChange fulfillment). Deliberately reads WooCommerce's own
-	 * `woocommerce_email_*` options for its chrome instead of this class's
-	 * own site/published token layers — see this file's top docblock for why.
-	 * Falls back to WooCommerce's own stock defaults when WooCommerce itself
-	 * isn't active (a plugin like mmi-admin's licensing can send this without
-	 * WooCommerce present).
-	 *
-	 * @param array $args { box_heading, box_subtext?, body_html, cta_url?, cta_label?, footer_text? }
-	 */
-	/**
 	 * $hex mixed toward white by $amount (0 = the color, 1 = white): the
 	 * light backgrounds and borders of a customer email come from the
 	 * store's own accent color, so every store's emails carry its brand.
@@ -769,6 +767,17 @@ class MMI_Email_Templates {
 		return $out;
 	}
 
+	/**
+	 * Envelope for a real customer's inbox (license trial/renewal mail,
+	 * XChange fulfillment). Deliberately reads WooCommerce's own
+	 * `woocommerce_email_*` options for its chrome instead of this class's
+	 * own site/published token layers — see this file's top docblock for why.
+	 * Falls back to WooCommerce's own stock defaults when WooCommerce itself
+	 * isn't active (a plugin like mmi-admin's licensing can send this without
+	 * WooCommerce present).
+	 *
+	 * @param array $args { box_heading, box_subtext?, body_html, cta_url?, cta_label?, footer_text? }
+	 */
 	public static function render_customer_notice( array $args ): string {
 		$box_heading = (string) ( $args['box_heading'] ?? '' );
 		$box_subtext = (string) ( $args['box_subtext'] ?? '' );
