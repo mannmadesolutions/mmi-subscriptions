@@ -130,11 +130,15 @@ function mmisub_e2e_cleanup(): void {
 	foreach ( $ids as $id ) {
 		// Every action (and its log) whose args name a test order: renewal hooks,
 		// retries, tax rechecks. A leftover failed row would surface in the health notice.
+		// The id must end at "," or "}" (or be a quoted string), so test 19370 never
+		// matches a real subscription 193701.
 		$action_ids = $wpdb->get_col( $wpdb->prepare(
-			"SELECT action_id FROM {$wpdb->prefix}actionscheduler_actions WHERE args = %s OR args = %s OR args LIKE %s",
+			"SELECT action_id FROM {$wpdb->prefix}actionscheduler_actions WHERE args = %s OR args = %s OR args LIKE %s OR args LIKE %s OR args LIKE %s",
 			wp_json_encode( [ 'subscription_id' => $id ] ),
 			wp_json_encode( [ $id ] ),
-			'%"subscription_id":' . $id . '%'
+			'%"subscription_id":' . $id . ',%',
+			'%"subscription_id":' . $id . '}%',
+			'%"subscription_id":"' . $id . '"%'
 		) );
 		foreach ( array_map( 'intval', $action_ids ) as $action_id ) {
 			$wpdb->delete( $wpdb->prefix . 'actionscheduler_logs', [ 'action_id' => $action_id ] );
