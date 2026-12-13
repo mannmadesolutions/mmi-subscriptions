@@ -3,6 +3,12 @@
  * 
  * Automatically enables column resizing for all wp-list-table elements
  * Persists column widths to localStorage per-table, keyed by column name
+ *
+ * Widths are a column's full width, padding and border included (outerWidth),
+ * both when saved and when put back, so a column keeps its size from one
+ * visit to the next instead of gaining its padding each time. A table with
+ * data-mmi-resize-fit has saved widths that would run past its box scaled
+ * down to fit it, so it never needs a sideways scroll it didn't have.
  * 
  * @package MMI
  * @version 1.0.0
@@ -136,7 +142,7 @@
                 const diff = e.pageX - startX;
                 const newWidth = Math.max(40, startWidth + diff);
                 
-                currentColumn.css('width', newWidth + 'px');
+                currentColumn.outerWidth(newWidth); // startWidth is the full width: set the full width, or the column jumps by its padding
             });
             
             // Mouse up - finish resizing
@@ -254,17 +260,68 @@
                     });
                 }
 
-                $cols.each(function() {
-                    const w = widths[$(this).attr('data-resize-key')];
-                    if (w) {
-                        $(this).css('width', w + 'px');
-                    }
-                });
+                MMI_ColumnResizer.applyWidths($table, widths);
+                if ($table.is('[data-mmi-resize-fit]')) {
+                    MMI_ColumnResizer.fitWhenSized($table, storageKey, widths);
+                }
             } catch (e) {
                 console.warn('Could not load column widths:', e);
             }
         },
         
+        /**
+         * Saved widths put back on the headings, as full widths (they were
+         * saved as outerWidth), each scaled by `scale` (data-mmi-resize-fit).
+         */
+        applyWidths: function($table, widths, scale) {
+            $table.find('thead [data-resize-key]').each(function() {
+                const w = Number(widths[$(this).attr('data-resize-key')]) || 0;
+                if (w) {
+                    $(this).outerWidth(Math.max(40, Math.floor(w * (scale || 1))));
+                }
+            });
+        },
+
+        /**
+         * data-mmi-resize-fit: saved widths that add up to more than the
+         * table's box are scaled down to fit it, once the box has a width (a
+         * table set up before its section is drawn has none yet) and again
+         * whenever the box's width changes (with the widths saved by then).
+         * A column dragged wider while the box keeps its width is the
+         * person's choice and is left as it is.
+         */
+        fitWhenSized: function($table, storageKey, widths) {
+            const box = $table.parent()[0];
+            if (!box) return;
+            let last = 0;
+            const fit = function() {
+                const width = box.clientWidth;
+                if (!width || width === last) return;
+                last = width;
+                let now = widths;
+                try {
+                    const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+                    now = saved && saved.v === 2 && saved.widths ? saved.widths : widths;
+                } catch (e) {
+                    now = widths;
+                }
+                let sum = 0;
+                let all = true;
+                $table.find('thead [data-resize-key]').each(function() {
+                    const w = Number(now[$(this).attr('data-resize-key')]) || 0;
+                    sum += w;
+                    all = all && w > 0;
+                });
+                if (all && sum) {
+                    MMI_ColumnResizer.applyWidths($table, now, sum > width ? width / sum : 1);
+                }
+            };
+            fit();
+            if (window.ResizeObserver) {
+                new ResizeObserver(fit).observe(box);
+            }
+        },
+
         /**
          * Add global styles
          */
