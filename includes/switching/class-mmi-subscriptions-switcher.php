@@ -20,7 +20,6 @@ class MMI_Subscriptions_Switcher {
 	/** Hooks switch-link handling, add-to-cart validation, the cart message and switch processing at classic and block checkout. */
 	public static function init(): void {
 		add_filter( 'woocommerce_add_to_cart_validation',    [ self::class, 'validate_switch_request' ], 10, 4 );
-		add_filter( 'woocommerce_cart_item_permalink',       [ self::class, 'maybe_remove_permalink' ], 10, 3 );
 		add_action( 'woocommerce_checkout_order_processed',  [ self::class, 'process_switch_checkout' ], 200, 2 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', [ self::class, 'process_switch_checkout_block' ], 200, 1 );
 		add_filter( 'wc_add_to_cart_message_html',           [ self::class, 'switch_cart_message' ], 10, 2 );
@@ -118,12 +117,6 @@ class MMI_Subscriptions_Switcher {
 		}
 
 		return $passed;
-	}
-
-	/** Cart item permalink filter; returns the permalink unchanged in every case today. */
-	public static function maybe_remove_permalink( string $permalink, array $cart_item, string $cart_item_key ): string {
-		// Keep permalink if not a switch scenario.
-		return $permalink;
 	}
 
 	/** Replaces the add-to-cart notice with "complete checkout to switch" while a switch is in progress. */
