@@ -52,6 +52,9 @@
  *    halves of wc-product-filter-bar.js and taxonomy-filter.js),
  *    mmi_guest_customer_convert, the condition library, MMI_Plugin_Update_Client's
  *    update filters, the license revalidation/recheck schedule and the audit log.
+ *  - MMI_Browser_Extension is not in the class map: only plugins with a part of
+ *    the Chrome extension bundle it (sync-to-plugins.sh), so the winning copy
+ *    may not have it. mmi_shared_lib_extension_autoload() finds the newest that does.
  *  - The shared "MannMade" parent menu every mmi-* plugin attaches under
  *    (section below), and the shared admin assets (mmi_shared_assets_*).
  *  - ui-style-tokens-default.php, once Style Manager has shipped it, is applied
@@ -80,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.57.13';
+$mmi_shared_lib_this_copy_version = '1.58.0';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -131,7 +134,6 @@ $mmi_shared_lib_this_copy_class_map = array(
 	'MMI_Product_Identifiers' => 'class-product-identifiers.php',
 	'MMI_Access_Log'     => 'class-access-log.php',
 	'MMI_Notifications'  => 'class-notifications.php',
-	'MMI_Browser_Extension' => 'class-browser-extension.php',
 );
 
 // ── Candidate registry ──────────────────────────────────────────────────
@@ -235,6 +237,40 @@ if ( ! function_exists( 'mmi_shared_lib_autoload' ) ) {
 			require_once $path;
 		}
 	}
+}
+
+if ( ! function_exists( 'mmi_shared_lib_extension_autoload' ) ) {
+	/**
+	 * spl_autoload callback for MMI_Browser_Extension, the Chrome extension's server side. Only plugins that bring a
+	 * part of the extension bundle it, so it comes from the newest registered copy that has the file, which may not be
+	 * mmi_shared_lib_winner(). A copy from before 1.58.0 takes its page's script and style from the winning assets;
+	 * when the winner doesn't carry them, they are pointed back at that copy's own.
+	 */
+	function mmi_shared_lib_extension_autoload( string $class ): void {
+		if ( 'MMI_Browser_Extension' !== $class ) {
+			return;
+		}
+		$best = null;
+		foreach ( mmi_shared_lib_candidates() as $candidate ) {
+			if ( is_file( $candidate['dir'] . '/class-browser-extension.php' ) && ( null === $best || version_compare( $candidate['version'], $best['version'], '>' ) ) ) {
+				$best = $candidate;
+			}
+		}
+		if ( null === $best ) {
+			return;
+		}
+		require_once $best['dir'] . '/class-browser-extension.php';
+		if ( version_compare( $best['version'], '1.58.0', '>=' ) ) {
+			return;
+		}
+		$own = static function ( $src, $handle ) use ( $best ) {
+			$file = 'mmi-ext-page' === $handle && preg_match( '#/assets/((?:js|css)/shared/browser-extension-page\.(?:js|css))#', (string) $src, $m ) ? $m[1] : '';
+			return '' !== $file && is_file( $best['dir'] . '/assets/' . $file ) ? add_query_arg( 'ver', $best['version'], plugins_url( 'assets/' . $file, $best['dir'] . '/bootstrap.php' ) ) : $src;
+		};
+		add_filter( 'script_loader_src', $own, 10, 2 );
+		add_filter( 'style_loader_src', $own, 10, 2 );
+	}
+	spl_autoload_register( 'mmi_shared_lib_extension_autoload' );
 }
 
 if ( ! function_exists( 'mmi_time_budget' ) ) {
