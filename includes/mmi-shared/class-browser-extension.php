@@ -106,6 +106,8 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 		 *   locked:   optional callable → '' when usable, else why not (shown to the person)
 		 *   files:    optional callable( string $root ) → [ path in the part => file ]: the part's browser files, from the
 		 *             live plugin, or from $root, another copy of the plugin (a pushed commit, for the Web Store package)
+		 *   unlisted: true keeps the part out of the Chrome Web Store's package (its listing and privacy wording don't
+		 *             cover it yet); a store's own download carries it
 		 *   legacy:   true for the one part (Product Data) whose routes extension copies built without the shell call at the
 		 *             store's address: the connect page hands that address over for them
 		 * }
@@ -128,6 +130,7 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 				'locked'   => isset( $part['locked'] ) && is_callable( $part['locked'] ) ? $part['locked'] : null,
 				'files'    => isset( $part['files'] ) && is_callable( $part['files'] ) ? $part['files'] : null,
 				'legacy'   => ! empty( $part['legacy'] ),
+				'unlisted' => ! empty( $part['unlisted'] ),
 			];
 		}
 
@@ -688,13 +691,16 @@ if ( ! class_exists( 'MMI_Browser_Extension' ) ) :
 
 		/**
 		 * The Chrome Web Store's package: the copy that names no store, its files at the zip's root (the store wants
-		 * manifest.json there), without the alarms permission only a folder copy's self-update uses. $roots: build it from
+		 * manifest.json there), without the alarms permission only a folder copy's self-update uses, and without parts that
+		 * are `unlisted`. $roots: build it from
 		 * other copies (files()).
 		 *
 		 * @return string|WP_Error the file
 		 */
 		public static function listing_zip( array $roots = [] ) {
-			$files = self::files( $roots );
+			$files    = self::files( $roots );
+			$unlisted = array_filter( self::parts(), static fn( $p ) => $p['unlisted'] );
+			$files    = array_filter( $files, static fn( $rel ) => ! isset( $unlisted[ explode( '/', $rel )[1] ?? '' ] ), ARRAY_FILTER_USE_KEY );
 			if ( ! isset( $files['manifest.json'] ) || ! is_file( $files['manifest.json'] ) ) {
 				return new WP_Error( 'mmi_ext_zip', __( 'That copy has no browser-extension/manifest.json.', 'mmi-shared' ) );
 			}
