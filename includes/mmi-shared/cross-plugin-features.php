@@ -260,7 +260,24 @@ return array(
 		'status'    => 'live',
 	),
 
+	'google.address_issues'  => array(
+		'provider'  => 'mmi-google-services',
+		'consumers' => array( 'mmi-seo' ),
+		'title'     => 'Addresses Google finds broken',
+		'pitch'     => 'Adds every page Search Console reports as broken to Addresses to fix, with Google\'s reason and last visit.',
+		'kind'      => 'background',
+		'status'    => 'live',
+	),
+
 	/* ── Provider: mmi-seo ────── */
+	'seo.address_check' => array(
+		'provider'  => 'mmi-seo',
+		'consumers' => array( 'mmi-google-services' ),
+		'title'     => 'Check and fix broken addresses',
+		'pitch'     => 'Opens every page Google reports as broken, says why, and suggests the page to redirect to.',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
 	'seo.product_schema' => array(
 		'provider'  => 'mmi-seo',
 		'consumers' => array( 'mmi-google-services' ),
