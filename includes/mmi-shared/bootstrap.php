@@ -83,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.58.1';
+$mmi_shared_lib_this_copy_version = '1.58.4';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -886,13 +886,14 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 			'mmi-ajax-handler'      => array( 'file' => 'js/shared/ajax-handler.js', 'deps' => array( 'jquery' ) ),
 			'mmi-escape-html'       => array( 'file' => 'js/shared/escape-html.js', 'deps' => array() ),
 			'mmi-table-manager'     => array( 'file' => 'js/shared/table-manager.js', 'deps' => array( 'jquery' ) ),
-			'mmi-taxonomy-filter'   => array( 'file' => 'js/shared/taxonomy-filter.js', 'deps' => array( 'jquery', 'mmi-ajax-handler', 'mmi-escape-html' ) ),
+			'mmi-taxonomy-filter'   => array( 'file' => 'js/shared/taxonomy-filter.js', 'deps' => array( 'jquery', 'mmi-ajax-handler', 'mmi-escape-html', 'mmi-term-select' ) ),
 			'mmi-wc-filter-bar'     => array( 'file' => 'js/shared/wc-product-filter-bar.js', 'deps' => array( 'jquery', 'mmi-ajax-handler' ) ),
 			'mmi-column-customizer' => array( 'file' => 'js/shared/mmi-column-customizer.js', 'deps' => array( 'jquery', 'jquery-ui-sortable' ) ),
 			'mmi-modal'             => array( 'file' => 'js/shared/mmi-modal.js', 'deps' => array( 'jquery' ) ),
 			'mmi-pagination'        => array( 'file' => 'js/shared/mmi-pagination.js', 'deps' => array( 'jquery' ) ),
 			'mmi-resize-transition' => array( 'file' => 'js/shared/mmi-resize-transition.js', 'deps' => array() ),
 			'mmi-gate'              => array( 'file' => 'js/shared/mmi-gate.js', 'deps' => array( 'jquery' ) ),
+			'mmi-term-select'       => array( 'file' => 'js/shared/mmi-term-select.js', 'deps' => array() ),
 			'mmi-license-panel'     => array( 'file' => 'js/shared/license-panel.js', 'deps' => array( 'jquery' ) ),
 			'mmi-condition-builder' => array( 'file' => 'js/shared/mmi-condition-builder.js', 'deps' => array( 'jquery', 'mmi-escape-html' ) ),
 			'mmi-lazy-scripts'      => array( 'file' => 'js/shared/mmi-lazy-scripts.js', 'deps' => array() ),
@@ -921,6 +922,11 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 			if ( strncmp( $gate_page, 'mmi-', 4 ) === 0 ) {
 				wp_enqueue_script( 'mmi-gate' );
 			}
+		}
+		// Searchable, indented lists for every select.mmi-term-select (a category,
+		// a brand, a campaign) on every MMI page, so a screen only adds the class.
+		if ( wp_script_is( 'mmi-term-select', 'registered' ) && mmi_shared_assets_is_mmi_page() ) {
+			wp_enqueue_script( 'mmi-term-select' );
 		}
 		if ( wp_script_is( 'mmi-license-panel', 'registered' ) ) {
 			wp_localize_script( 'mmi-license-panel', 'mmiLicensePanel', array(

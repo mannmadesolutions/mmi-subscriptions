@@ -85,9 +85,6 @@
 
     // Operators that pick terms, so "Include child terms" applies.
     const CHILDREN_OPERATORS = PICK_OPERATORS.concat(LIST_OPERATORS);
-    // One level of indent in the value picker (a <select> can't pad options;
-    // plain spaces collapse, no-break spaces don't — wp_dropdown_categories' way).
-    const TREE_INDENT = '\u00a0\u00a0\u00a0';
     // Row data: the loaded value items, for the child-terms toggle.
     const ITEMS_DATA = 'cbValueItems';
 
@@ -598,7 +595,7 @@
                 opts += `<option value="${escHtml(current)}">${escHtml(current)}</option>`;
             }
             items.forEach(function(item) {
-                opts += `<option value="${escHtml(item.value)}">${TREE_INDENT.repeat(item.depth)}${escHtml(item.label)}</option>`;
+                opts += `<option value="${escHtml(item.value)}" data-depth="${item.depth}">${escHtml(item.label)}</option>`;
             });
             $select.html(opts).val(match !== undefined ? match.value : current).prop('disabled', $valueInput.prop('disabled'));
             $valueInput.hide();

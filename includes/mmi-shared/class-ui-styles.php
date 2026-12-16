@@ -257,6 +257,14 @@ class MMI_UI_Styles {
 				'rules_form_radius'  => array( 'type' => 'spacing', 'label' => 'Form Corner Radius',    'css_var' => '--mmi-rules-form-radius',  'default' => '4px' ),
 				'rules_form_padding' => array( 'type' => 'spacing', 'label' => 'Form Padding',          'css_var' => '--mmi-rules-form-padding', 'default' => '12px' ),
 			),
+			// select.mmi-term-select and .mmi-multiselect (shared lib 1.58.4, 2026-12-16): one look for every list of terms.
+			'Dropdown Lists' => array(
+				'dropdown_accent'        => array( 'type' => 'color',   'label' => 'Chosen row',        'css_var' => '--mmi-ms-accent',        'default' => '', 'optional' => true, 'follows' => '--mmi-primary', 'note' => 'Empty: Brand primary' ),
+				'dropdown_accent_bg'     => array( 'type' => 'color',   'label' => 'Row under the pointer', 'css_var' => '--mmi-ms-accent-bg', 'default' => '', 'optional' => true, 'follows' => '--mmi-primary-lightest', 'note' => 'Empty: Brand lightest' ),
+				'dropdown_border'        => array( 'type' => 'color',   'label' => 'Border',            'css_var' => '--mmi-ms-border',        'default' => '#c3c4c7' ),
+				'dropdown_indent'        => array( 'type' => 'spacing', 'label' => 'Indent per level',  'css_var' => '--mmi-ms-indent',        'default' => '14px' ),
+				'dropdown_parent_weight' => array( 'type' => 'select',  'label' => 'Parent text',       'css_var' => '--mmi-ms-parent-weight', 'default' => '600', 'options' => array( '400' => 'Regular', '500' => 'Medium', '600' => 'Semibold', '700' => 'Bold' ) ),
+			),
 			// .mmi-statusbar, promoted from mmi-reverb-integration 2026-10-03 (shared lib 1.44.0).
 			'Status Bar'    => array(
 				'statusbar_bg'     => array( 'type' => 'color',   'label' => 'Background',     'css_var' => '--mmi-statusbar-bg',     'default' => '#ffffff' ),

@@ -15,6 +15,8 @@
  * Hierarchical taxonomies arrive as a tree (parent, then its children, each
  * with a depth); options are indented by depth via --mmi-ms-depth.
  * Per-option counts are filled in by the consumer (.mmi-ms-opt-count).
+ * A list longer than SEARCH_FROM gets a search box, which looks through a
+ * term's parents too (MMITermSelect.search, mmi-term-select.js).
  *
  * Public API (window.mmiTaxonomyFilters):
  *   collectParams()         — returns { filter_taxonomy_slug: "val,val2" } for
@@ -29,6 +31,8 @@
     const SECTION_SLUG  = 'mmi-taxonomy-dynamic';
     const INPUT_PREFIX  = 'filter-taxonomy-';
     const PARAM_PREFIX  = 'filter_taxonomy_';
+    const SEARCH_FROM   = 8; // terms
+    const SEARCH_TEXT   = 'Search…';
 
     /* ── Tiny HTML-escape helpers (no lodash / DOMPurify needed) ─────────── */
     /** str escaped for a double-quoted attribute value (&, ", <, >). */
@@ -100,10 +104,24 @@
                     badgeHtml +
                     '<span class="mmi-ms-caret">&#9662;</span>' +
                 '</button>' +
-                '<div class="mmi-ms-menu" hidden>' + optionsHtml + '</div>' +
+                '<div class="mmi-ms-menu" hidden>' +
+                    ( terms.length > SEARCH_FROM ? '<input type="search" class="mmi-ms-search" autocomplete="off" placeholder="' + SEARCH_TEXT + '" aria-label="' + SEARCH_TEXT + ' ' + escAttr( label ) + '">' : '' ) +
+                    optionsHtml +
+                '</div>' +
                 '<input type="hidden" id="' + escAttr( inputId ) + '" value="' + escAttr( selectedValues.join( ',' ) ) + '">' +
             '</div>'
         );
+    }
+
+    /** Shows the options of a search box's menu that match it, each with its parents. */
+    function searchOptions( input ) {
+        const options = Array.from( input.parentNode.querySelectorAll( '.mmi-ms-option' ) );
+        const kept    = window.MMITermSelect.search( options.map( function ( option ) {
+            return { text: option.querySelector( '.mmi-ms-opt-label' ).textContent, depth: parseInt( option.dataset.depth, 10 ) || 0 };
+        } ), input.value );
+        options.forEach( function ( option, i ) {
+            option.hidden = ! kept.has( i );
+        } );
     }
 
     /** Adds the "Taxonomies" filter section (one multiselect per taxonomy) to a .mmi-filters-row. */
@@ -144,6 +162,13 @@
                 '<div class="mmi-filter-section-body">' + bodyHtml + '</div>' +
             '</div>'
         );
+
+        // A click in the search box is not a click outside the open menu, which closes it.
+        $section.on( 'click', '.mmi-ms-search', function ( e ) {
+            e.stopPropagation();
+        } ).on( 'input', '.mmi-ms-search', function () {
+            searchOptions( this );
+        } );
 
         $filtersRow.append( $section );
     }

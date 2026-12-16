@@ -86,19 +86,30 @@ if ( ! class_exists( 'MMI_Taxonomy_Filter_Handler' ) ) {
 			return $label;
 		}
 
-		/**
-		 * Name-sorted terms → [ {slug, name, depth} ] with every parent
-		 * followed by its children. Names are decoded (WordPress stores
-		 * "&" as "&amp;"); the browser escapes them on output.
-		 *
-		 * @param WP_Term[] $terms Sorted by name.
-		 */
+		/** Terms as the widget's options: [ {slug, name, depth} ], names decoded (the browser escapes them on output). */
 		private static function as_tree( array $terms, bool $hierarchical ): array {
+			return array_map(
+				static fn( $node ) => [
+					'slug'  => $node['term']->slug,
+					'name'  => wp_specialchars_decode( $node['term']->name, ENT_QUOTES ),
+					'depth' => $node['depth'],
+				],
+				$hierarchical ? self::tree( $terms ) : array_map( static fn( $term ) => [ 'term' => $term, 'depth' => 0 ], $terms )
+			);
+		}
+
+		/**
+		 * Terms in tree order, every parent followed by its children: [ {term, depth} ], depth 0 at the top. Siblings keep
+		 * the order they came in. For the options of a select.mmi-term-select (data-depth = depth).
+		 *
+		 * @param WP_Term[] $terms One taxonomy's terms.
+		 */
+		public static function tree( array $terms ): array {
 			$ids      = array_flip( array_map( static fn( $t ) => (int) $t->term_id, $terms ) );
 			$children = [];
 			foreach ( $terms as $term ) {
 				// A term whose parent is missing is shown at the top level, never dropped.
-				$parent = $hierarchical && isset( $ids[ (int) $term->parent ] ) ? (int) $term->parent : 0;
+				$parent = isset( $ids[ (int) $term->parent ] ) ? (int) $term->parent : 0;
 				$children[ $parent ][] = $term;
 			}
 
@@ -112,12 +123,8 @@ if ( ! class_exists( 'MMI_Taxonomy_Filter_Handler' ) ) {
 					array_pop( $stack );
 					continue;
 				}
-				$out[] = [
-					'slug'  => $term->slug,
-					'name'  => wp_specialchars_decode( $term->name, ENT_QUOTES ),
-					'depth' => $depth,
-				];
-				$id = (int) $term->term_id;
+				$out[] = [ 'term' => $term, 'depth' => $depth ];
+				$id    = (int) $term->term_id;
 				if ( ! empty( $children[ $id ] ) ) {
 					$queue[ $id ] = array_reverse( $children[ $id ] );
 					$stack[]      = [ $id, $depth + 1 ];

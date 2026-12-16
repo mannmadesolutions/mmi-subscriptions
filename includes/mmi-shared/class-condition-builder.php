@@ -294,7 +294,7 @@ final class MMI_Condition_Builder {
 				<input type="checkbox" class="mmi-cond-case-input" <?php checked( $case ); ?>>Aa
 			</label>
 			<input type="text" class="mmi-cond-value<?php echo esc_attr( $val_hidden ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="Value&hellip;" aria-label="Value" <?php disabled( $blank ); ?>>
-			<select class="mmi-cond-value-select mmi-hidden" aria-label="Value"></select>
+			<select class="mmi-cond-value-select mmi-term-select mmi-hidden" aria-label="Value"></select>
 			<div class="mmi-cond-value-checklist mmi-hidden">
 				<button type="button" class="mmi-cvc-trigger">
 					<span class="mmi-cvc-label">Select values&hellip;</span>

@@ -3802,12 +3802,166 @@ div.wrap div.mmi-header p,
     margin: 0;
     flex-shrink: 0;
 }
-.mmi-ms-option--check[hidden] {
+.mmi-ms-option[hidden] {
     display: none;
 }
 .mmi-ms-option--check:has(input:checked) {
     background: var(--mmi-ms-accent-bg, var(--mmi-primary-lightest, #f0f6ed));
     color: var(--mmi-ms-accent, var(--mmi-primary, #45852C));
+}
+
+/* ── Dropdown lists: the term select (shared lib 1.58.4, 2026-12-16) ──
+ * select.mmi-term-select: a select of terms whose list is searchable and
+ * indented as a tree (js/shared/mmi-term-select.js, on every MMI page). The
+ * select keeps its own look; these style the list it opens, with the same
+ * --mmi-ms-* tokens as .mmi-multiselect above (Style Manager → Dropdown Lists).
+ * --mmi-ts-left/-top/-width/-height are the place the script measured.
+ */
+.mmi-ts-panel {
+    position: fixed;
+    inset: auto;
+    top: var(--mmi-ts-top, 0);
+    left: var(--mmi-ts-left, 0);
+    z-index: calc(var(--mmi-z-modal, 100001) + 1); /* a browser without popovers */
+    display: flex;
+    flex-direction: column;
+    width: var(--mmi-ts-width, 280px);
+    max-height: var(--mmi-ts-height, 420px);
+    margin: 0;
+    padding: 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--mmi-ms-border, #c3c4c7);
+    border-radius: 5px;
+    background: #fff;
+    color: #2c3338;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+}
+.mmi-ts-panel input.mmi-ts-search {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    margin: 0 0 6px;
+    box-sizing: border-box;
+}
+.mmi-ts-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.mmi-ts-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    padding-left: calc(8px + var(--mmi-ms-depth, 0) * var(--mmi-ms-indent, 14px));
+    border-radius: 3px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+.mmi-ts-row.is-parent {
+    font-weight: var(--mmi-ms-parent-weight, 600);
+}
+/* Shown only as the parent of a match. */
+.mmi-ts-row.is-context {
+    color: var(--mmi-ms-empty, #646970);
+}
+.mmi-ts-row.is-active {
+    background: var(--mmi-ms-accent-bg, var(--mmi-primary-lightest, #f0f6ed));
+    color: var(--mmi-ms-accent, var(--mmi-primary, #45852C));
+}
+.mmi-ts-row.is-selected {
+    background: var(--mmi-ms-accent, var(--mmi-primary, #45852C));
+    color: #fff;
+}
+.mmi-ts-row.is-selected.is-active {
+    background: var(--mmi-ms-accent-dark, var(--mmi-primary-hover, #3a6f24));
+}
+.mmi-ts-row[aria-disabled="true"] {
+    cursor: default;
+}
+.mmi-ts-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+/* Opens and closes a branch; an empty one keeps the labels of a level in line. */
+.mmi-ts-toggle {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+.mmi-ts-row.is-parent > .mmi-ts-toggle::before {
+    content: "\f345";
+    display: block;
+    font: 16px/1 dashicons;
+    transition: transform 0.12s ease;
+}
+.mmi-ts-row[aria-expanded="true"] > .mmi-ts-toggle::before {
+    transform: rotate(90deg);
+}
+/* A multiple select's tick box. */
+.mmi-ts-check {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+}
+.mmi-ts-row.is-selected > .mmi-ts-check::before {
+    content: "\f147";
+    display: block;
+    margin: -2px 0 0 -2px;
+    font: 16px/1 dashicons;
+}
+.mmi-ts-empty {
+    padding: 8px;
+    color: var(--mmi-ms-empty, #646970);
+}
+/* A multiple select is drawn as a button that opens the list. */
+select.mmi-ts-native {
+    position: absolute !important;
+    width: 1px !important;
+    min-width: 0 !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+}
+.mmi-ts-button {
+    display: block;
+    width: 100%;
+    min-height: var(--mmi-control-height, 34px);
+    padding: 4px 28px 4px 10px;
+    overflow: hidden;
+    border: 1px solid var(--mmi-ms-border, #c3c4c7);
+    border-radius: 4px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 6l5 5 5-5 2 1-7 7-7-7z' fill='%23555'/%3E%3C/svg%3E") no-repeat right 8px center / 16px;
+    color: #2c3338;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.mmi-ts-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+select.mmi-term-select.is-open,
+.mmi-ts-button.is-open,
+.mmi-ts-button:focus-visible {
+    border-color: var(--mmi-ms-accent, var(--mmi-primary, #45852C));
+    box-shadow: 0 0 0 1px var(--mmi-ms-accent, var(--mmi-primary, #45852C));
+    outline: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .mmi-ts-toggle::before { transition: none; }
 }
 
 /* ===================================
