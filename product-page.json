@@ -1,6 +1,12 @@
 {
     "product": 195175,
     "name": "MMI Subscriptions",
+    "title": "Subscriptions - Recurring Billing for WooCommerce",
+    "seo": {
+        "title": "WooCommerce Subscriptions without Another Extension",
+        "description": "WooCommerce Subscriptions runs recurring billing, renewals, switching and payment retries without another subscription extension.",
+        "keyword": "WooCommerce Subscriptions"
+    },
     "excerpt": "A self-contained subscription engine for WooCommerce: recurring billing, renewals, switching and payment retries.",
     "intro": "MMI Subscriptions adds recurring products to WooCommerce without another subscription extension. Customers subscribe at checkout and manage their subscriptions from My Account. Renewals bill automatically through a payment gateway that supports WooCommerce subscription renewals, such as Stripe.",
     "features": [
