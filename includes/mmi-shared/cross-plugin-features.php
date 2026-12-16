@@ -278,6 +278,14 @@ return array(
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
+	'seo.plan_ideas' => array(
+		'provider'  => 'mmi-seo',
+		'consumers' => array( 'mmi-google-services' ),
+		'title'     => 'Content and pages to merge in the Plan',
+		'pitch'     => 'Adds searches no page of yours answers, pages with the same name and pages that compete for one search to your growth plan.',
+		'kind'      => 'background',
+		'status'    => 'live',
+	),
 	'seo.product_schema' => array(
 		'provider'  => 'mmi-seo',
 		'consumers' => array( 'mmi-google-services' ),
