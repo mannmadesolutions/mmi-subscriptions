@@ -3866,6 +3866,14 @@ div.wrap div.mmi-header p,
 .mmi-ts-row.is-parent {
     font-weight: var(--mmi-ms-parent-weight, 600);
 }
+/* An <optgroup>'s label: names the options below it, isn't one. */
+.mmi-ts-row.is-heading {
+    padding-top: 10px;
+    color: var(--mmi-ms-empty, #646970);
+    font-size: 12px;
+    font-weight: var(--mmi-ms-parent-weight, 600);
+    cursor: default;
+}
 /* Shown only as the parent of a match. */
 .mmi-ts-row.is-context {
     color: var(--mmi-ms-empty, #646970);

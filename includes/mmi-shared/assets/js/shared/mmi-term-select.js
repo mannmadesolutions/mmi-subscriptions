@@ -1,13 +1,15 @@
 /**
- * Term select: every <select class="mmi-term-select"> opens a searchable list, indented as a tree.
+ * Term select: every <select class="mmi-term-select"> opens a searchable list, indented as a tree where its terms have parents.
  *
  * For any select whose options are terms (a category, a brand, a campaign). The <select> itself stays the
  * control: it shows and holds the value, posts with its form and fires its own change event, so a script (or
  * React) that fills it, reads it or sets it needs no change. Only the list it opens is replaced.
  *
- * Levels come from the markup: data-depth="1" on an <option>, the level-1 class wp_dropdown_categories() writes,
- * or an <optgroup>. Options must be in tree order, a parent before its children (PHP:
- * MMI_Taxonomy_Filter_Handler::tree()). A long tree opens with its branches closed; a search looks through all of
+ * The list is flat unless the data has levels. They come from the terms' own parents, in the markup: data-depth="1"
+ * on an <option>, or the level-1 class wp_dropdown_categories() writes. Never add a level the data doesn't hold.
+ * Options must be in tree order, a parent before its children (PHP: MMI_Taxonomy_Filter_Handler::tree()). An
+ * <optgroup> is a heading over its options, not their parent: no arrow, no indent. data-keywords on an <option>
+ * holds other words that find it. A long tree opens with its branches closed; a search looks through all of
  * it, by a term's own words and its parents', and keeps the parents of a match in view.
  *
  * Listeners are on the document, so selects drawn later work without a call. A <select multiple> has no closed
@@ -44,6 +46,7 @@
 		selected: 'is-selected',
 		parent: 'is-parent',
 		context: 'is-context',
+		heading: 'is-heading',
 		open: 'is-open',
 		native: 'mmi-ts-native',
 		button: 'mmi-ts-button',
@@ -95,21 +98,29 @@
 
 	/**
 	 * Items in tree order ({ text, depth }) with their place in the tree added: parent (a row's index, -1 at the top),
-	 * kids (whether it has any), own (its text to search) and path (its parents' and its own).
+	 * kids (whether it has any), own (its text to search) and path (its parents', its own and its keywords). A heading's
+	 * options (grouped) have it as their parent, so a search keeps it over them, but it has no kids: it never folds.
 	 */
 	function linkRows( items ) {
 		const rows = [];
 		const trail = []; // the row index last seen at each level
+		let heading = -1;
 		items.forEach( ( item ) => {
 			const depth = Math.min( item.depth, trail.length ); // a level that skips one hangs under the last parent there is
-			const parent = depth > 0 ? trail[ depth - 1 ] : -1;
+			if ( ! item.grouped ) {
+				heading = item.heading ? rows.length : -1;
+			}
+			const parent = depth > 0 ? trail[ depth - 1 ] : ( item.grouped ? heading : -1 );
 			const own = plain( item.text );
 			trail.length = depth;
-			trail.push( rows.length );
-			if ( parent >= 0 ) {
+			if ( ! item.heading ) {
+				trail.push( rows.length );
+			}
+			if ( depth > 0 ) {
 				rows[ parent ].kids = true;
 			}
-			rows.push( { ...item, depth, parent, kids: false, own, path: parent >= 0 ? `${ rows[ parent ].path } ${ own }` : own } );
+			const words = item.keywords ? `${ own } ${ plain( item.keywords ) }` : own;
+			rows.push( { ...item, depth, parent, kids: false, own, path: parent >= 0 ? `${ rows[ parent ].path } ${ words }` : words } );
 		} );
 		return rows;
 	}
@@ -127,19 +138,19 @@
 		return new Map( rows.map( ( r, i ) => [ i, ! hit[ i ] ] ).filter( ( [ i ] ) => keep.has( i ) ) );
 	}
 
-	/** The select's options as rows. An <optgroup> is a row without an option, one level above its options. */
+	/** The select's options as rows. An <optgroup> is a heading: a row without an option. */
 	function readRows( select ) {
 		const items = [];
-		const add = ( option, text, depth ) => items.push( { option, text, depth } );
+		const add = ( option, grouped ) => items.push( { option, text: option.text.trim(), depth: depthOf( option ), keywords: option.dataset.keywords, grouped } );
 		Array.from( select.children ).forEach( ( child ) => {
 			if ( child.hidden ) {
 				return;
 			}
 			if ( child.tagName === 'OPTGROUP' ) {
-				add( null, child.label, 0 );
-				Array.from( child.children ).filter( ( o ) => ! o.hidden ).forEach( ( o ) => add( o, o.text.trim(), depthOf( o ) + 1 ) );
+				items.push( { option: null, text: child.label, depth: 0, heading: true } );
+				Array.from( child.children ).filter( ( o ) => ! o.hidden ).forEach( ( o ) => add( o, true ) );
 			} else if ( child.tagName === 'OPTION' ) {
-				add( child, child.text.trim(), depthOf( child ) );
+				add( child, false );
 			}
 		} );
 		return linkRows( items );
@@ -179,6 +190,9 @@
 	/** One row's element. */
 	function drawRow( row, index, context, searching ) {
 		const { select, closed, tree } = state;
+		if ( row.heading ) {
+			return el( 'div', `${ CSS.row } ${ CSS.heading }`, { role: 'presentation', 'data-index': index }, [ el( 'span', CSS.label, {}, [ row.text ] ) ] );
+		}
 		const selected = !! row.option && row.option.selected;
 		const node = el( 'div', CSS.row, { id: `${ state.list.id }-${ index }`, role: tree ? 'treeitem' : 'option', 'data-index': index, 'aria-selected': String( selected ) } );
 		node.classList.toggle( CSS.selected, selected );
