@@ -302,6 +302,14 @@ return array(
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
+	'seo.ai_rules_advice' => array(
+		'provider'  => 'mmi-seo',
+		'consumers' => array( 'mmi-google-services' ),
+		'title'     => 'AI suggestions for Cloudflare rules',
+		'pitch'     => 'Reads your Cloudflare rules and scraper networks with the AI set up in MMI SEO and suggests network changes you apply with one click.',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
 
 	/* ── Planned (documentation only, never rendered) ────── */
 	'seo.registry_schema'      => array(
