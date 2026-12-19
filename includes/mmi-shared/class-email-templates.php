@@ -49,7 +49,7 @@
  * live across 6 plugins), all already guarded with
  * `class_exists('MMI_Email_Templates')`. This class deliberately has zero
  * hardcoded knowledge of any specific plugin's email types — exactly the
- * extensibility the mmi-email-customizer doc comment described ("a new
+ * extensibility the mmi-email doc comment described ("a new
  * plugin's email shows up here with no change to this file").
  *
  * Do not hand-edit this file in a single plugin; edit the canonical source
@@ -198,7 +198,7 @@ class MMI_Email_Templates {
 	 * method below inlines resolved hex values directly. What every call
 	 * site actually wants from data_attr() is a plain `data-mmi-token="..."`
 	 * marker consumed client-side, in the browser, by
-	 * mmi-email-customizer/assets/js/mmi-emails.js's field-highlight and
+	 * mmi-email/assets/js/mmi-emails.js's field-highlight and
 	 * usage-badge logic (`$doc.find('[data-mmi-token]')` /
 	 * `.split(' ')` on the attribute value) — it never reaches a real sent
 	 * email's rendering, only the customizer's own preview iframe.

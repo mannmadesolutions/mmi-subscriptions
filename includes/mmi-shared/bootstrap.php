@@ -83,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.58.6';
+$mmi_shared_lib_this_copy_version = '1.58.7';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -1300,7 +1300,7 @@ if ( ! function_exists( 'mmi_shared_menu_dashboard_plugin_info_for_slug' ) ) {
 			'mmi-cloudflare'       => array( 'group' => 'Infrastructure', 'file' => 'mmi-cloudflare-integration/mmi-cloudflare-integration.php' ),
 			'mmi-rtsm'             => array( 'group' => 'Infrastructure', 'file' => 'mmi-rtsm/mmi-rtsm.php' ),
 			'mmi-admin'            => array( 'group' => 'Admin & Ops', 'file' => 'mmi-admin/mmi-admin.php' ),
-			'mmi-email-customizer' => array( 'group' => 'Admin & Ops', 'file' => 'mmi-email-customizer/mmi-email-customizer.php' ),
+			'mmi-email'            => array( 'group' => 'Admin & Ops', 'file' => 'mmi-email/mmi-email.php' ),
 		);
 		return $info[ $slug ] ?? array(
 			'group' => __( 'Other', 'mmi-shared' ),

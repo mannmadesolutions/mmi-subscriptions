@@ -107,7 +107,7 @@ final class MMI_Feature_Gate {
 				'mmi-accounting'            => 'Accounting',
 				'mmi-data-pipeline'         => 'Data Pipeline',
 				'mmi-distributors'          => 'Distributors',
-				'mmi-email-customizer'      => 'Email Customizer',
+				'mmi-email'                 => 'MMI Email',
 				'mmi-google-services'       => 'Google Services',
 				'mmi-po'                    => 'Purchase Orders',
 				'mmi-reverb-integration'    => 'Reverb Integration',
