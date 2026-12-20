@@ -259,31 +259,55 @@ class MMI_License_Client {
     }
 
     /**
-     * Silently start (or resume) this domain's automatic 14-day trial for a
-     * plugin, with no email address and no key ever shown to the customer.
-     *
-     * Called by mmi_is_licensed_or_trialing() (licensing-helpers.php), never
-     * by a button — trial mode is the plugin's default state, not something
-     * the customer opts into. Caches the last check-in time locally
-     * (MMI_Settings, 'mmi_trial_checkin_' . $plugin_slug) so this only calls
-     * out to the license server about once a day per plugin, never on every
-     * page load, per this project's Server Load rules — the local
-     * mmi_license_{slug} cache this writes on success is what every read
-     * (mmi_is_licensed(), the countdown UI) actually uses in between.
-     *
-     * Idempotent on the server side: MMI_License_Manager::get_or_start_trial()
-     * looks up an existing trial by domain hash before creating one, so
-     * calling this again (a fresh install, a cleared local cache) always
-     * resumes the same clock rather than resetting it — the server, not this
-     * site, is the one thing that can't be reset by deleting local state.
+     * Ask the license server whether this domain already has a trial for the
+     * plugin, without starting one. Called by mmi_is_licensed_or_trialing()
+     * (licensing-helpers.php) on an unlicensed site, at most once a day per
+     * plugin ('mmi_trial_checkin_' . $plugin_slug), so a reinstall or a
+     * cleared local cache picks its running trial back up. The trial itself
+     * starts only from the Start trial button: start_site_trial() (owner,
+     * 2026-12-19: a public download must not use up a site's one trial just
+     * by being installed to look around).
      *
      * @param  string $plugin_slug
      * @return array{success:bool,valid?:bool,network_error?:bool,error?:string}
      */
-    public function start_automatic_trial( string $plugin_slug ): array {
+    public function check_trial( string $plugin_slug ): array {
+        return $this->trial_request( $plugin_slug, false );
+    }
+
+    /**
+     * Start (or resume) this domain's 14-day trial: the license panel's Start
+     * trial button. Skips the daily cache and the failure backoff, since a
+     * person asked. Idempotent on the server: MMI_License_Manager::
+     * get_or_start_trial() finds an existing trial by domain hash before
+     * creating one, so this never resets the clock.
+     *
+     * @param  string $plugin_slug
+     * @return array{success:bool,valid?:bool,network_error?:bool,error?:string}
+     */
+    public function start_site_trial( string $plugin_slug ): array {
+        return $this->trial_request( $plugin_slug, true );
+    }
+
+    /**
+     * The pre-2026-12-20 name. Older bundled licensing-helpers.php copies on a
+     * customer site (first loaded wins for plain functions) still call it; it
+     * now only looks a trial up, so mixed copies never start one silently.
+     */
+    public function start_automatic_trial( string $plugin_slug ): array { // audit-ok(dead-function): called by older bundled licensing-helpers.php copies on customer sites
+        return $this->trial_request( $plugin_slug, false );
+    }
+
+    /**
+     * One trial check-in. $start false only looks up an existing trial
+     * (cached a day, backed off after a failure); true asks the server to
+     * start one. Copies before 1.59.0 send no 'start' and the server still
+     * starts a trial for them.
+     */
+    private function trial_request( string $plugin_slug, bool $start ): array {
         $cache_key = 'mmi_trial_checkin_' . $plugin_slug;
 
-        if ( class_exists( 'MMI_Settings' ) ) {
+        if ( ! $start && class_exists( 'MMI_Settings' ) ) {
             $last_checkin = (int) MMI_Settings::get( $cache_key, 0 );
             if ( $last_checkin && ( time() - $last_checkin ) < DAY_IN_SECONDS ) {
                 return [ 'success' => true, 'cached' => true ];
@@ -295,7 +319,7 @@ class MMI_License_Client {
         // unreachable license server otherwise meant one blocking HTTP call
         // per plugin per page load.
         $backoff_key = 'mmi_trial_checkin_backoff_' . $plugin_slug;
-        if ( get_transient( $backoff_key ) ) {
+        if ( ! $start && get_transient( $backoff_key ) ) {
             return [ 'success' => false, 'network_error' => true, 'cached' => true ];
         }
 
@@ -307,11 +331,12 @@ class MMI_License_Client {
         // cached, that self-request storm exhausted the pool and took
         // mannmade.us down (2026-09-23).
         if ( class_exists( 'MMI_License_Manager' ) ) {
-            $response = MMI_License_Manager::instance()->get_or_start_trial( $plugin_slug, $domain );
+            $response = MMI_License_Manager::instance()->get_or_start_trial( $plugin_slug, $domain, $start );
         } else {
             $response = $this->post( '/license/trial-check-in', [
                 'plugin_slug' => $plugin_slug,
                 'domain'      => $domain,
+                'start'       => $start ? 1 : 0,
             ] );
         }
 

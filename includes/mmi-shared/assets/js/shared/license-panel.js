@@ -4,8 +4,9 @@
  * a single plugin; edit the canonical source (mmi-admin/lib/mmi-shared/) and
  * re-sync (sync-to-plugins.sh) to every plugin that bundles it.
  *
- * Talks to MMI_License_UI::ajax_activate()/ajax_deactivate() via the shared
- * mmiGlobal.ajaxUrl. No plugin-specific wiring required — every field this
+ * Talks to MMI_License_UI::ajax_activate()/ajax_deactivate()/ajax_start_trial() via
+ * mmiLicensePanel.ajaxUrl, not mmiGlobal: a locked plugin page never loads
+ * mmi-ajax-handler, so Activate failed there before 1.59.0. No plugin-specific wiring required — every field this
  * needs is a data-attribute on the form itself.
  */
 ( function ( $ ) {
@@ -14,6 +15,7 @@
 	const SELECTORS = {
 		activateForm: '.mmi-license-activate-form',
 		deactivateForm: '.mmi-license-deactivate-form',
+		trialForm: '.mmi-license-trial-form',
 		keyField: '.mmi-license-key-field',
 		message: '.mmi-license-form-message',
 	};
@@ -46,7 +48,7 @@
 		setBusy( $form, true );
 		showMessage( $form, '', false );
 
-		$.post( mmiGlobal.ajaxUrl, {
+		$.post( mmiLicensePanel.ajaxUrl, {
 			action: 'mmi_activate_license',
 			nonce: nonce,
 			plugin_slug: slug,
@@ -65,6 +67,31 @@
 		} );
 	} );
 
+	$( document ).on( 'submit', SELECTORS.trialForm, function ( e ) {
+		e.preventDefault();
+		const $form = $( this );
+
+		setBusy( $form, true );
+		showMessage( $form, mmiLicensePanel.trialStartingLabel, false );
+
+		$.post( mmiLicensePanel.ajaxUrl, {
+			action: 'mmi_start_license_trial',
+			nonce: $form.data( 'mmi-license-nonce' ),
+			plugin_slug: $form.data( 'mmi-license-slug' ),
+		} ).done( function ( response ) {
+			if ( response && response.success ) {
+				showMessage( $form, response.data.message, false );
+				window.location.reload();
+			} else {
+				showMessage( $form, ( response && response.data && response.data.message ) || mmiLicensePanel.genericErrorLabel, true );
+				setBusy( $form, false );
+			}
+		} ).fail( function () {
+			showMessage( $form, mmiLicensePanel.genericErrorLabel, true );
+			setBusy( $form, false );
+		} );
+	} );
+
 	$( document ).on( 'submit', SELECTORS.deactivateForm, function ( e ) {
 		e.preventDefault();
 		const $form = $( this );
@@ -77,7 +104,7 @@
 
 		setBusy( $form, true );
 
-		$.post( mmiGlobal.ajaxUrl, {
+		$.post( mmiLicensePanel.ajaxUrl, {
 			action: 'mmi_deactivate_license',
 			nonce: nonce,
 			plugin_slug: slug,

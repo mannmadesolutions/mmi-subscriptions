@@ -83,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.58.7';
+$mmi_shared_lib_this_copy_version = '1.59.0';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -584,6 +584,22 @@ if ( ! function_exists( 'mmi_shared_license_ui_bootstrap' ) ) {
 	mmi_shared_license_ui_bootstrap();
 }
 
+/*
+ * The Start trial button and the trial-ending notice (1.59.0). A guard of
+ * their own: plain functions are first-loaded-wins, so on a site whose
+ * first-loaded plugin bundles an older copy, folding these into
+ * mmi_shared_license_ui_bootstrap() would leave them unregistered.
+ */
+if ( ! function_exists( 'mmi_shared_license_trial_bootstrap' ) ) {
+	/** Register the Start trial AJAX action and the trial-ending notice. */
+	function mmi_shared_license_trial_bootstrap(): void {
+		add_action( 'wp_ajax_mmi_start_license_trial', [ 'MMI_License_UI', 'ajax_start_trial' ] );
+		add_action( 'admin_init', [ 'MMI_License_UI', 'handle_trial_notice_dismiss' ] );
+		add_action( 'admin_notices', [ 'MMI_License_UI', 'render_trial_notices' ] );
+	}
+	mmi_shared_license_trial_bootstrap();
+}
+
 /**
  * ── License revalidation: weekly + on-demand cron hooks ──────────────────
  *
@@ -930,9 +946,12 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 		}
 		if ( wp_script_is( 'mmi-license-panel', 'registered' ) ) {
 			wp_localize_script( 'mmi-license-panel', 'mmiLicensePanel', array(
+				// Its own address: mmiGlobal rides on mmi-ajax-handler, which a locked plugin page never loads.
+				'ajaxUrl'                => admin_url( 'admin-ajax.php' ),
 				'enterKeyLabel'          => __( 'Please enter a license key.', 'mmi-shared' ),
 				'genericErrorLabel'      => __( 'Something went wrong. Please try again.', 'mmi-shared' ),
 				'confirmDeactivateLabel' => __( 'Deactivate this license on this site?', 'mmi-shared' ),
+				'trialStartingLabel'     => __( 'Starting your trial…', 'mmi-shared' ),
 			) );
 		}
 

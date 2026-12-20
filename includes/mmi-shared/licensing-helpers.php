@@ -308,20 +308,19 @@ if ( ! function_exists( 'mmi_is_licensed_or_trialing' ) ) {
 	/**
 	 * The gate check every plugin should use instead of bare mmi_is_licensed().
 	 *
-	 * Adds automatic trial mode on top of the existing license check: if the
-	 * site has no active license for $plugin_slug, this makes (at most once
-	 * per day — see MMI_License_Client::start_automatic_trial()'s own local
-	 * cache) a silent check-in call to the license server to start or resume
-	 * this domain's 14-day trial for that plugin, no email or button click
-	 * required. The server is the single source of truth for whether a given
-	 * domain has already used its trial (keyed by domain hash), so
-	 * reinstalling the plugin never grants a second trial — see
-	 * MMI_License_Manager::get_or_start_trial() on the server side.
+	 * Adds trials on top of the license check: if the site has no active
+	 * license for $plugin_slug, this asks the license server (at most once a
+	 * day, MMI_License_Client::check_trial()'s local cache) whether this domain
+	 * already has a 14-day trial for it, so a reinstall picks a running trial
+	 * back up. It never starts one: the license panel's Start trial button
+	 * does (MMI_License_UI::ajax_start_trial(), owner 2026-12-19). The server
+	 * keeps the one-trial-per-site record (by domain hash), so reinstalling
+	 * never grants a second trial (MMI_License_Manager::get_or_start_trial()).
 	 *
-	 * A successful check-in persists exactly the same 'mmi_license_' . $slug
-	 * shape a real activation would (MMI_License_Client::persist()), so every
-	 * other existing helper here (mmi_is_licensed(), mmi_is_trial_active(),
-	 * mmi_trial_days_remaining()) keeps working completely unchanged.
+	 * A found trial is persisted in the same 'mmi_license_' . $slug shape a
+	 * real activation writes (MMI_License_Client::persist()), so
+	 * mmi_is_licensed(), mmi_is_trial_active() and mmi_trial_days_remaining()
+	 * read it unchanged.
 	 *
 	 * @param  string $plugin_slug
 	 * @return bool
@@ -332,11 +331,11 @@ if ( ! function_exists( 'mmi_is_licensed_or_trialing' ) ) {
 		}
 
 		if ( class_exists( 'MMI_License_Client' ) ) {
-			MMI_License_Client::instance()->start_automatic_trial( $plugin_slug );
+			MMI_License_Client::instance()->check_trial( $plugin_slug );
 		}
 
-		// Re-check: a successful check-in above just persisted a fresh
-		// 'mmi_license_' . $plugin_slug entry that this now picks up.
+		// Re-check: a check-in that found a running trial just persisted a
+		// fresh 'mmi_license_' . $plugin_slug entry that this now picks up.
 		return mmi_is_licensed( $plugin_slug );
 	}
 }

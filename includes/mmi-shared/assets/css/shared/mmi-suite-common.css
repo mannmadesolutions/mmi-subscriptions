@@ -6345,6 +6345,7 @@ button.mmi-cbd-chip.is-active {
 }
 
 .mmi-license-activate-form,
+.mmi-license-trial-form,
 .mmi-license-deactivate-form {
     display: flex;
     align-items: center;

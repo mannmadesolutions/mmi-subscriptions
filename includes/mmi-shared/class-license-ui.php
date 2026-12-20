@@ -13,9 +13,11 @@
  * MMI_License_UI::render_header_badge() inside its .mmi-header-alerts markup
  * — no per-plugin AJAX handler or markup of its own required.
  *
- * The trial itself is started automatically (see mmi_is_licensed_or_trialing()
- * in licensing-helpers.php) — there is no "Start Trial" button. This class
- * only covers entering a real purchased key and showing time remaining.
+ * An unlicensed site gets three choices: Start a 14-day trial (the trial
+ * starts only on that click since 2026-12-20, so a plugin downloaded to look
+ * around doesn't use up the site's one trial), enter a key, or buy one. In a
+ * trial's last 3 days, and on the day it ends, render_trial_notices() warns on
+ * every admin screen, since the plugin stops when the trial does.
  *
  * @package MannMade\SharedLib
  */
@@ -27,6 +29,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MMI_License_UI {
 
 	const NONCE_ACTION = 'mmi_license_ui_nonce';
+
+	/** User meta: [ plugin slug => time the trial notice was put off ]; it comes back a day later. */
+	const NOTICE_DISMISSED_META = 'mmi_trial_notice_dismissed';
+
+	/** Query arg of the notice's "Remind me tomorrow" link. */
+	const NOTICE_DISMISS_ARG = 'mmi_trial_notice_dismiss';
+
+	/** A trial ending within this many days is announced on every admin screen. */
+	const NOTICE_DAYS_BEFORE = 3;
 
 	/* ── Read helpers ───────────────────────────────────────────────────── */
 
@@ -170,13 +181,34 @@ class MMI_License_UI {
 			);
 			echo '</p>';
 			self::render_activate_form( $plugin_slug, $nonce );
-			echo '<p class="mmi-license-hint"><a href="' . esc_url( self::purchase_url( $plugin_slug ) ) . '" class="mmi-btn mmi-btn-primary" target="_blank" rel="noopener">' . esc_html__( 'Buy a License', 'mmi-shared' ) . '</a></p>';
+			echo '<p class="mmi-license-hint"><a href="' . esc_url( self::purchase_url( $plugin_slug ) ) . '" class="button button-primary" target="_blank" rel="noopener">' . esc_html__( 'Buy a License', 'mmi-shared' ) . '</a></p>';
 		} else {
 			echo '<p class="mmi-license-status mmi-license-status--unlicensed">' . esc_html__( 'No license active yet.', 'mmi-shared' ) . '</p>';
+			self::render_trial_form( $plugin_slug, $plugin_label, $nonce );
+			echo '<p class="mmi-license-hint">' . esc_html__( 'Have a license key? Enter it here:', 'mmi-shared' ) . '</p>';
 			self::render_activate_form( $plugin_slug, $nonce );
 		}
 
 		echo '</div></div>';
+	}
+
+	/** Start trial and Buy a license, side by side; license-panel.js posts the trial form to ajax_start_trial(). */
+	private static function render_trial_form( string $plugin_slug, string $plugin_label, string $nonce ): void {
+		?>
+		<p class="mmi-license-hint">
+			<?php
+			/* translators: %s: plugin display name */
+			echo esc_html( sprintf( __( 'Try %s free for 14 days on this site: no card, no email. It stops when the trial ends unless you add a license.', 'mmi-shared' ), $plugin_label ) );
+			?>
+		</p>
+		<form class="mmi-license-trial-form" data-mmi-license-slug="<?php echo esc_attr( $plugin_slug ); ?>" data-mmi-license-nonce="<?php echo esc_attr( $nonce ); ?>">
+			<button type="submit" class="button button-primary mmi-license-trial-btn">
+				<span class="dashicons dashicons-clock"></span> <?php esc_html_e( 'Start 14-day trial', 'mmi-shared' ); ?>
+			</button>
+			<a href="<?php echo esc_url( self::purchase_url( $plugin_slug ) ); ?>" class="button" target="_blank" rel="noopener"><?php esc_html_e( 'Buy a License', 'mmi-shared' ); ?></a>
+			<span class="mmi-license-form-message" role="status"></span>
+		</form>
+		<?php
 	}
 
 	/** License-key field and Activate button; license-panel.js posts it to ajax_activate(). */
@@ -184,7 +216,7 @@ class MMI_License_UI {
 		?>
 		<form class="mmi-license-activate-form" data-mmi-license-slug="<?php echo esc_attr( $plugin_slug ); ?>" data-mmi-license-nonce="<?php echo esc_attr( $nonce ); ?>">
 			<input type="text" class="regular-text mmi-license-key-field" placeholder="<?php esc_attr_e( 'MMI-XXXX-0000-0000-0000', 'mmi-shared' ); ?>" autocomplete="off" />
-			<button type="submit" class="mmi-btn mmi-btn-primary mmi-license-activate-btn">
+			<button type="submit" class="button mmi-license-activate-btn">
 				<span class="dashicons dashicons-unlock"></span> <?php esc_html_e( 'Activate', 'mmi-shared' ); ?>
 			</button>
 			<span class="mmi-license-form-message" role="status"></span>
@@ -196,7 +228,7 @@ class MMI_License_UI {
 	private static function render_deactivate_form( string $plugin_slug, string $nonce ): void {
 		?>
 		<form class="mmi-license-deactivate-form" data-mmi-license-slug="<?php echo esc_attr( $plugin_slug ); ?>" data-mmi-license-nonce="<?php echo esc_attr( $nonce ); ?>">
-			<button type="submit" class="mmi-btn mmi-btn-secondary mmi-license-deactivate-btn">
+			<button type="submit" class="button mmi-license-deactivate-btn">
 				<span class="dashicons dashicons-lock"></span> <?php esc_html_e( 'Deactivate', 'mmi-shared' ); ?>
 			</button>
 			<span class="mmi-license-form-message" role="status"></span>
@@ -300,6 +332,113 @@ class MMI_License_UI {
 
 		self::audit( 'license.deactivate', $plugin_slug, 'success', [ 'key_hint' => self::key_hint( (string) $key ) ] );
 		wp_send_json_success( [ 'message' => __( 'License deactivated.', 'mmi-shared' ) ] );
+	}
+
+	/** AJAX: start this site's 14-day trial for the posted plugin slug (manage_options + nonce). */
+	public static function ajax_start_trial(): void {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			self::audit( 'license.trial_start', '', 'denied' );
+			wp_send_json_error( [ 'message' => __( 'Insufficient permissions.', 'mmi-shared' ) ], 403 );
+		}
+
+		$plugin_slug = isset( $_POST['plugin_slug'] ) ? sanitize_key( $_POST['plugin_slug'] ) : '';
+		if ( ! $plugin_slug || ! class_exists( 'MMI_License_Client' ) ) {
+			wp_send_json_error( [ 'message' => __( 'License system unavailable.', 'mmi-shared' ) ] );
+		}
+
+		$result = MMI_License_Client::instance()->start_site_trial( $plugin_slug );
+
+		if ( empty( $result['success'] ) || empty( $result['valid'] ) ) {
+			self::audit( 'license.trial_start', $plugin_slug, 'failure', [ 'network_error' => ! empty( $result['network_error'] ) ] );
+			wp_send_json_error( [ 'message' => $result['error'] ?? __( 'The trial could not be started. Please try again.', 'mmi-shared' ) ] );
+		}
+
+		self::audit( 'license.trial_start', $plugin_slug, 'success' );
+		wp_send_json_success( [ 'message' => __( 'Your 14-day trial has started.', 'mmi-shared' ) ] );
+	}
+
+	/* ── Trial ending: a notice on every admin screen ──────────────────── */
+
+	/**
+	 * admin_notices: one notice per MMI plugin whose trial ends within
+	 * NOTICE_DAYS_BEFORE days or ended in the last day, with Buy a License and
+	 * "Remind me tomorrow". Reads local rows only (the plugins' boot gates
+	 * already loaded them this request), never the license server.
+	 */
+	public static function render_trial_notices(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'MMI_Settings' ) || ! function_exists( 'mmi_shared_lib_loaded_plugins' ) ) {
+			return;
+		}
+		$put_off = get_user_meta( get_current_user_id(), self::NOTICE_DISMISSED_META, true );
+		$put_off = is_array( $put_off ) ? $put_off : [];
+		$now     = time();
+
+		foreach ( array_keys( mmi_shared_lib_loaded_plugins() ) as $slug ) {
+			$data = MMI_Settings::get( 'mmi_license_' . $slug );
+			if ( empty( $data['is_trial'] ) || empty( $data['trial_ends_at'] ) ) {
+				continue;
+			}
+			$left = strtotime( (string) $data['trial_ends_at'] ) - $now;
+			if ( $left > self::NOTICE_DAYS_BEFORE * DAY_IN_SECONDS || $left <= -DAY_IN_SECONDS ) {
+				continue;
+			}
+			if ( (int) ( $put_off[ $slug ] ?? 0 ) > $now - DAY_IN_SECONDS ) {
+				continue;
+			}
+			// A paid license covering the plugin makes its old trial row irrelevant.
+			if ( function_exists( 'mmi_license_covering_scope' ) && mmi_license_covering_scope( $slug, true ) ) {
+				continue;
+			}
+			self::print_trial_notice( $slug, $left );
+		}
+	}
+
+	/** The notice itself; $left is seconds until the trial ends (negative once it has). */
+	private static function print_trial_notice( string $slug, int $left ): void {
+		$name = self::plugin_name( $slug );
+		if ( $left <= 0 ) {
+			/* translators: %s: plugin name */
+			$text = sprintf( __( 'Your %s trial has ended, so the plugin has stopped. Buy a license to turn it back on.', 'mmi-shared' ), $name );
+		} elseif ( $left < DAY_IN_SECONDS ) {
+			/* translators: %s: plugin name */
+			$text = sprintf( __( 'Your %s trial ends today. Buy a license to keep it running.', 'mmi-shared' ), $name );
+		} else {
+			$days = (int) ceil( $left / DAY_IN_SECONDS );
+			/* translators: 1: plugin name, 2: days left */
+			$text = sprintf( _n( 'Your %1$s trial ends in %2$d day. Buy a license to keep it running.', 'Your %1$s trial ends in %2$d days. Buy a license to keep it running.', $days, 'mmi-shared' ), $name, $days );
+		}
+		$later = wp_nonce_url( add_query_arg( self::NOTICE_DISMISS_ARG, $slug ), self::NOTICE_DISMISS_ARG );
+		echo '<div class="notice notice-warning mmi-trial-notice"><p>' . esc_html( $text ) . ' '
+			. '<a class="button button-primary" href="' . esc_url( self::purchase_url( $slug ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Buy a License', 'mmi-shared' ) . '</a> '
+			. '<a href="' . esc_url( $later ) . '">' . esc_html__( 'Remind me tomorrow', 'mmi-shared' ) . '</a></p></div>';
+	}
+
+	/** The plugin's own Plugin Name header, read only when a notice is shown. */
+	private static function plugin_name( string $slug ): string {
+		$file = WP_PLUGIN_DIR . '/' . $slug . '/' . $slug . '.php';
+		$name = is_readable( $file ) ? (string) ( get_file_data( $file, [ 'name' => 'Plugin Name' ] )['name'] ?? '' ) : '';
+		return $name !== '' ? $name : self::scope_label( $slug );
+	}
+
+	/** admin_init: "Remind me tomorrow" puts that plugin's notice off for a day, then returns to the same screen. */
+	public static function handle_trial_notice_dismiss(): void {
+		if ( empty( $_GET[ self::NOTICE_DISMISS_ARG ] ) ) {
+			return;
+		}
+		check_admin_referer( self::NOTICE_DISMISS_ARG );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$slug    = sanitize_key( wp_unslash( $_GET[ self::NOTICE_DISMISS_ARG ] ) );
+		$user_id = get_current_user_id();
+		$put_off = get_user_meta( $user_id, self::NOTICE_DISMISSED_META, true );
+		$put_off = is_array( $put_off ) ? $put_off : [];
+		$put_off[ $slug ] = time();
+		update_user_meta( $user_id, self::NOTICE_DISMISSED_META, $put_off );
+		wp_safe_redirect( remove_query_arg( [ self::NOTICE_DISMISS_ARG, '_wpnonce' ] ) );
+		exit;
 	}
 
 	/* ── Audit ─────────────────────────────────────────────────────────── */

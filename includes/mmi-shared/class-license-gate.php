@@ -15,7 +15,7 @@
  *
  * Deliberately thin, matching MMI_Feature_Gate's own style: two static methods, no
  * state of its own. `is_open()` wraps `mmi_is_licensed_or_trialing()` (itself
- * already shared, unchanged here) so every caller gets automatic trial support for
+ * already shared, unchanged here) so every caller gets trial support for
  * free. `render_locked_page()` reuses `MMI_License_UI::render_panel()` for the real
  * activation form rather than inventing new UI — this class only adds the
  * consistent wrapper/messaging around it.
@@ -46,10 +46,10 @@ final class MMI_License_Gate {
 
 	/**
 	 * The one check every plugin's boot gate and page-render callback should
-	 * use. Wraps `mmi_is_licensed_or_trialing()` — calling this MAY have the
-	 * side effect of starting or resuming this domain's trial for $slug (see
-	 * that function's own doc comment); that is intentional and is what makes
-	 * a fresh install "just work" for 14 days with no manual step.
+	 * use. Wraps `mmi_is_licensed_or_trialing()`: true with a license or a
+	 * running trial. On an unlicensed site it may ask the license server,
+	 * once a day, whether this domain already has a trial; it never starts
+	 * one (the locked page's Start trial button does, since 2026-12-20).
 	 *
 	 * @param  string $slug  Plugin slug, as registered with the license server.
 	 * @return bool
@@ -90,7 +90,7 @@ final class MMI_License_Gate {
 					<?php if ( $trial_expired ) : ?>
 						<?php esc_html_e( 'Your free trial has ended. Enter a license key below to keep using this plugin.', 'mmi-shared' ); ?>
 					<?php else : ?>
-						<?php esc_html_e( 'This plugin requires an active license or trial. Enter a license key below, or reload this page to start a free trial automatically.', 'mmi-shared' ); ?>
+						<?php esc_html_e( 'This plugin runs with a license or during its free 14-day trial. Start the trial or enter a license key below.', 'mmi-shared' ); ?>
 					<?php endif; ?>
 				</p>
 			</div>
