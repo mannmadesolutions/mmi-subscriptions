@@ -21,10 +21,13 @@
  * version X.X details" popup, and one-click update — no manual zip
  * download/upload ever required.
  *
- * A plugin only shows as updatable when this site holds an active license
- * covering it (direct or via a bundle) for its own domain. A lapsed or
- * revoked license simply stops the update from being offered — same
- * enforcement shape as feature access, not a separate mechanism.
+ * A plugin shows as updatable when this site holds a license covering it
+ * (direct or via a bundle) for its own domain, or when the site has never had
+ * a license or trial for it: that install is locked, and the published GPL
+ * package is public anyway (/plugins/<slug>/download/), so it gets the public
+ * package rather than being stranded on a build whose locked page may be the
+ * broken part (2026-12-20: Start trial and Activate were dead in lib 1.59.0).
+ * A site whose trial or license ended still gets no update.
  *
  * @package MannMade\SharedLib
  */
@@ -64,17 +67,15 @@ class MMI_Plugin_Update_Client {
         foreach ( self::installed_mmi_plugins() as $plugin_file => $data ) {
             $slug = dirname( $plugin_file );
 
-            if ( empty( $catalog[ $slug ]['version'] ) || empty( $catalog[ $slug ]['download_url'] ) ) {
+            if ( empty( $catalog[ $slug ]['version'] ) ) {
                 continue;
             }
             if ( ! version_compare( $catalog[ $slug ]['version'], $data['Version'], '>' ) ) {
                 continue;
             }
 
-            $package_url = self::authorize_download_url( $slug, $catalog[ $slug ]['download_url'] );
+            $package_url = self::package_url( $slug, $catalog[ $slug ] );
             if ( ! $package_url ) {
-                // No active license covering this plugin — don't advertise an
-                // update this site isn't actually entitled to install.
                 continue;
             }
 
@@ -132,7 +133,7 @@ class MMI_Plugin_Update_Client {
                 'description' => $entry['description'] ?? '',
                 'changelog'   => wp_kses_post( (string) ( $entry['changelog'] ?? '' ) ),
             ], static fn( $v ) => $v !== '' ),
-            'download_link' => self::authorize_download_url( $args->slug, $entry['download_url'] ?? '' ) ?: '',
+            'download_link' => self::package_url( $args->slug, $entry ) ?: '',
         ];
     }
 
@@ -199,31 +200,42 @@ class MMI_Plugin_Update_Client {
     /* ── License → download URL ──────────────────────────────────────────── */
 
     /**
-     * Append this site's domain to a bare catalog download_url, or return
-     * null if no active license covers $slug — the caller must treat null as
-     * "don't offer this update/download", not "offer it without credentials."
+     * The package this site may update $slug from, or null to offer no update.
      *
+     * Licensed: the catalog's download_url with this site's domain appended.
      * The license key is deliberately NOT in the URL: package URLs are stored
      * in the update_plugins transient, printed by the upgrader and written to
      * web-server access logs. add_license_header() sends it as a header on
      * the download request itself.
+     *
+     * Never licensed or trialed here (no license row at all): the catalog's
+     * public_download_url, the same package anyone can download. An ended
+     * trial or license leaves its row behind, so it gets null.
      */
-    private static function authorize_download_url( string $slug, string $bare_url ): ?string {
-        if ( empty( $bare_url ) || ! class_exists( 'MMI_Settings' ) || ! self::is_trusted_package_url( $bare_url ) ) {
+    private static function package_url( string $slug, array $entry ): ?string {
+        if ( ! class_exists( 'MMI_Settings' ) ) {
             return null;
         }
         $license = self::find_license_for_slug( $slug );
-        if ( ! $license || empty( $license['key'] ) ) {
-            return null;
+        if ( $license && ! empty( $license['key'] ) ) {
+            $bare_url = (string) ( $entry['download_url'] ?? '' );
+            if ( '' === $bare_url || ! self::is_trusted_package_url( $bare_url ) ) {
+                return null;
+            }
+            // Domain must match the string MMI_License_Client::activate() sent
+            // at activation time (get_site_url(), not home_url()) — the license
+            // table's active_domains membership check is a strict string
+            // compare, not a normalized one.
+            return add_query_arg( [
+                'domain' => get_site_url(),
+            ], $bare_url );
         }
 
-        // Domain must match the string MMI_License_Client::activate() sent
-        // at activation time (get_site_url(), not home_url()) — the license
-        // table's active_domains membership check is a strict string
-        // compare, not a normalized one.
-        return add_query_arg( [
-            'domain' => get_site_url(),
-        ], $bare_url );
+        $public_url = (string) ( $entry['public_download_url'] ?? '' );
+        if ( '' === $public_url || ! empty( MMI_Settings::get( 'mmi_license_' . $slug ) ) || ! self::is_trusted_package_url( $public_url ) ) {
+            return null;
+        }
+        return $public_url;
     }
 
     /**
