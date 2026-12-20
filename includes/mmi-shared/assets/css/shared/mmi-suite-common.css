@@ -6338,10 +6338,17 @@ button.mmi-cbd-chip.is-active {
     color: var(--mmi-warning);
 }
 
+/* Bottom margin keeps each hint off the form or buttons that follow it. */
 .mmi-license-hint {
     font-size: 12px;
     color: var(--mmi-text-secondary);
-    margin: 8px 0 0;
+    margin: var(--mmi-space-md) 0 var(--mmi-space-sm);
+}
+
+/* An MMI notice's inline button (Buy a License) is taller than the text line
+   it wraps onto; the margin keeps it off the sentence above and the edge below. */
+.notice[class*="mmi-"] p > .button {
+    margin: var(--mmi-space-sm) 0;
 }
 
 .mmi-license-activate-form,

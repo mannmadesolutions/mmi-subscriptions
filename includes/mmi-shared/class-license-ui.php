@@ -104,6 +104,13 @@ class MMI_License_UI {
 			return;
 		}
 
+		// The panel brings its own script: its forms have no action, so without
+		// license-panel.js a click submits to "admin.php?" and the page goes blank.
+		// Only mmi-rtsm used to enqueue it, so every other plugin's locked page
+		// and settings panel had dead Start trial / Activate / Deactivate buttons.
+		// Registered in the footer, so enqueueing mid-page still prints it.
+		wp_enqueue_script( 'mmi-license-panel' );
+
 		$resolved = self::resolve_state( $plugin_slug );
 		$state    = $resolved['state'];
 		$data     = $resolved['data'];
