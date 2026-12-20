@@ -6,7 +6,7 @@
  *              Mirrors WooCommerce Subscriptions logic independently — no WCS required.
  *              Supports any WCS-compatible payment gateway, free trials, plan switching,
  *              and full customer self-service via My Account.
- * Version: 2.9.12
+ * Version: 2.9.13
  * License:     GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Author:      MannMade Solutions
@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MMI_SUBSCRIPTIONS_VERSION',    '2.9.12' );
+define( 'MMI_SUBSCRIPTIONS_VERSION',    '2.9.13' );
 define( 'MMI_SUBSCRIPTIONS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MMI_SUBSCRIPTIONS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'MMI_SUBSCRIPTIONS_FILE',       __FILE__ );
@@ -206,16 +206,8 @@ add_filter( 'woocommerce_order_class', static function ( string $class, string $
 register_activation_hook( __FILE__, static function (): void {
 	// Settings/Logger come from the bundled includes/mmi-shared/ (ADR-0006).
 	// Licensing (MMI_License_Manager, hosted in mmi-admin) degrades gracefully via
-	// its own class_exists() checks in MMI_Subscription_License_Bridge::init() —
-	// not blocked here. WooCommerce is the only hard dependency.
-	if ( ! class_exists( 'WooCommerce' ) ) {
-		deactivate_plugins( plugin_basename( __FILE__ ) );
-		wp_die(
-			'<strong>MMI Subscriptions</strong> requires <strong>WooCommerce</strong> to be installed and activated.',
-			'Plugin Dependency Error',
-			[ 'back_link' => true ]
-		);
-	}
+	// its own class_exists() checks in MMI_Subscription_License_Bridge::init().
+	// Activates without WooCommerce too (owner, 2026-12-20): the boot below waits for it.
 
 	// Create or update the {prefix}mmi_subscriptions table (Stripe subscription rows).
 	if ( class_exists( 'MMI_Subscription_DB' ) ) {
@@ -232,12 +224,14 @@ register_deactivation_hook( __FILE__, static function (): void {
 /* ── Main bootstrap on plugins_loaded ──────────────────────────────────── */
 
 add_action( 'plugins_loaded', static function (): void {
-	// See the activation-hook comment above — WooCommerce is the only hard dependency.
+	// Subscriptions are WooCommerce products and orders: nothing boots without WooCommerce.
 	if ( ! class_exists( 'WooCommerce' ) ) {
-		add_action( 'admin_notices', static function (): void {
-			echo '<div class="notice notice-error"><p>';
-			esc_html_e( 'MMI Subscriptions requires WooCommerce to be active.', 'mmi-subscriptions' );
-			echo '</p></div>';
+		add_action( 'admin_notices', static function () {
+			$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+			if ( ! current_user_can( 'activate_plugins' ) || ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
+				return;
+			}
+			echo '<div class="notice notice-warning"><p>' . esc_html__( 'MMI Subscriptions is waiting for WooCommerce. It sells and renews subscriptions as WooCommerce products and orders, so its screens and renewals start once WooCommerce is active.', 'mmi-subscriptions' ) . '</p></div>';
 		} );
 		return;
 	}
