@@ -29,6 +29,9 @@
  * broken part (2026-12-20: Start trial and Activate were dead in lib 1.59.0).
  * A site whose trial or license ended still gets no update.
  *
+ * A plugin that is already current is listed too, under `no_update`: that is
+ * what WordPress reads to show "Enable auto-updates" on the Plugins list.
+ *
  * @package MannMade\SharedLib
  */
 
@@ -51,6 +54,11 @@ class MMI_Plugin_Update_Client {
      * drives the Plugins list's "Update available" row and the "N updates
      * available" admin-bar/menu badge.
      *
+     * A current plugin goes into `no_update`, as WordPress.org's own do.
+     * Without an entry in either list WordPress takes the plugin as one it
+     * can't update and leaves its "Enable auto-updates" link out. A plugin
+     * this site may not update (its license ended) stays out of both.
+     *
      * @param  object $transient
      * @return object
      */
@@ -70,16 +78,13 @@ class MMI_Plugin_Update_Client {
             if ( empty( $catalog[ $slug ]['version'] ) ) {
                 continue;
             }
-            if ( ! version_compare( $catalog[ $slug ]['version'], $data['Version'], '>' ) ) {
-                continue;
-            }
 
             $package_url = self::package_url( $slug, $catalog[ $slug ] );
             if ( ! $package_url ) {
                 continue;
             }
 
-            $transient->response[ $plugin_file ] = (object) [
+            $item = (object) [
                 'id'           => 'mannmade.us/' . $slug,
                 'slug'         => $slug,
                 'plugin'       => $plugin_file,
@@ -92,6 +97,14 @@ class MMI_Plugin_Update_Client {
                 'icons'        => [],
                 'banners'      => [],
             ];
+
+            if ( version_compare( $catalog[ $slug ]['version'], $data['Version'], '>' ) ) {
+                $transient->response[ $plugin_file ] = $item;
+                unset( $transient->no_update[ $plugin_file ] );
+            } else {
+                $transient->no_update[ $plugin_file ] = $item;
+                unset( $transient->response[ $plugin_file ] );
+            }
         }
 
         return $transient;
@@ -208,16 +221,16 @@ class MMI_Plugin_Update_Client {
      * web-server access logs. add_license_header() sends it as a header on
      * the download request itself.
      *
-     * Never licensed or trialed here (no license row at all): the catalog's
-     * public_download_url, the same package anyone can download. An ended
-     * trial or license leaves its row behind, so it gets null.
+     * Never licensed or trialed here (no license row covering it): the
+     * catalog's public_download_url, the same package anyone can download. An
+     * ended trial or license leaves its row behind, so it gets null.
      */
     private static function package_url( string $slug, array $entry ): ?string {
         if ( ! class_exists( 'MMI_Settings' ) ) {
             return null;
         }
         $license = self::find_license_for_slug( $slug );
-        if ( $license && ! empty( $license['key'] ) ) {
+        if ( $license ) {
             $bare_url = (string) ( $entry['download_url'] ?? '' );
             if ( '' === $bare_url || ! self::is_trusted_package_url( $bare_url ) ) {
                 return null;
@@ -232,7 +245,7 @@ class MMI_Plugin_Update_Client {
         }
 
         $public_url = (string) ( $entry['public_download_url'] ?? '' );
-        if ( '' === $public_url || ! empty( MMI_Settings::get( 'mmi_license_' . $slug ) ) || ! self::is_trusted_package_url( $public_url ) ) {
+        if ( '' === $public_url || self::covering_licenses( $slug ) || ! self::is_trusted_package_url( $public_url ) ) {
             return null;
         }
         return $public_url;
@@ -258,7 +271,7 @@ class MMI_Plugin_Update_Client {
             return $args;
         }
         $license = self::find_license_for_slug( $m[1] );
-        if ( ! $license || empty( $license['key'] ) ) {
+        if ( ! $license ) {
             return $args;
         }
         $args['headers']                      = (array) ( $args['headers'] ?? [] );
@@ -283,36 +296,65 @@ class MMI_Plugin_Update_Client {
     }
 
     /**
-     * Resolve a locally-cached license covering $slug — a direct per-plugin
-     * activation first, then any other activated scope (a bundle) whose
-     * covered_plugins list includes $slug or '*'. Mirrors
-     * MMI_License_Manager::has_valid_license()'s own resolution order,
-     * client-side, from data MMI_License_Client::persist() already cached
-     * at activation — no extra network round-trip needed to discover this.
+     * The license this site may update $slug with: the first one covering it
+     * that has a key and hasn't ended, so an ended trial never hides a paid
+     * bundle.
      *
      * @return array{key:string,covered_plugins?:string[]}|null
      */
     private static function find_license_for_slug( string $slug ): ?array {
+        foreach ( self::covering_licenses( $slug ) as $license ) {
+            if ( ! empty( $license['key'] ) && ! self::license_has_ended( $license ) ) {
+                return $license;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Every license row stored on this site that covers $slug, ended ones
+     * included: its own first, then any other activated scope (a bundle)
+     * whose covered_plugins list includes $slug or '*'. Read from what
+     * MMI_License_Client::persist() cached, so no network round-trip.
+     *
+     * @return array<int, array>
+     */
+    private static function covering_licenses( string $slug ): array {
+        $rows   = [];
         $direct = MMI_Settings::get( 'mmi_license_' . $slug );
-        if ( ! empty( $direct['key'] ) ) {
-            return $direct;
+        if ( is_array( $direct ) && $direct ) {
+            $rows[] = $direct;
         }
 
         foreach ( (array) MMI_Settings::get( 'mmi_license_scopes', [] ) as $scope ) {
             if ( $scope === $slug ) {
                 continue;
             }
-            $data = MMI_Settings::get( 'mmi_license_' . $scope );
-            if ( empty( $data['key'] ) ) {
-                continue;
-            }
-            $covered = (array) ( $data['covered_plugins'] ?? [] );
+            $data    = MMI_Settings::get( 'mmi_license_' . $scope );
+            $covered = is_array( $data ) ? (array) ( $data['covered_plugins'] ?? [] ) : [];
             if ( in_array( '*', $covered, true ) || in_array( $slug, $covered, true ) ) {
-                return $data;
+                $rows[] = $data;
             }
         }
 
-        return null;
+        return $rows;
+    }
+
+    /**
+     * Has this stored license or trial ended? Reads its status and dates only,
+     * not mmi_is_licensed(): that also checks the row's signature, and a fault
+     * there must not cut a paying site off from the update that would fix it.
+     * The server checks the key again on every download.
+     */
+    private static function license_has_ended( array $license ): bool {
+        if ( 'active' !== ( $license['status'] ?? 'active' ) ) {
+            return true;
+        }
+        $grace_end = mmi_license_grace_ends_at( $license['expiry_date'] ?? null );
+        if ( null !== $grace_end && time() > $grace_end ) {
+            return true;
+        }
+        return ! empty( $license['trial_ends_at'] ) && time() > strtotime( $license['trial_ends_at'] );
     }
 
     /* ── Installed mmi-* plugin discovery ────────────────────────────────── */
