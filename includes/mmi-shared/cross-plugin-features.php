@@ -14,6 +14,11 @@
  *              has one page per distributor: 'mmi-distributors:xchange').
  *   title      Short name, shown on the tooltip's first line.
  *   pitch      One sentence, what the customer gets. Plain words, no hype.
+ *   owns       For a 'ui' entry: the provider's records the feature works on (Reverb
+ *              orders, supplier feeds, card transactions). A lock is only allowed for
+ *              a feature on records a sibling owns (standalone-plugins.md, No Plugin
+ *              Needs Another To Do Its Job). 'debt' names the fix for an entry that
+ *              breaks this; mmi-audit lock-without-owner fails an entry with neither.
  *   kind       'ui' (something on screen is greyed) or 'background' (no screen
  *              element; listed in the "Works with" strip only).
  *   status     'live' or 'planned'. Planned entries are documentation only and
@@ -36,6 +41,7 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange' ),
 		'title'     => 'Reverb orders',
 		'pitch'     => 'Marks every order that came from Reverb and links straight to it on Reverb.',
+		'owns'      => 'Reverb orders',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -44,6 +50,7 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange' ),
 		'title'     => 'Reverb close-out',
 		'pitch'     => 'After the license email goes out, messages the buyer on Reverb and marks the order shipped.',
+		'owns'      => 'Reverb orders',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -52,6 +59,7 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange' ),
 		'title'     => 'Delivery email for Reverb orders',
 		'pitch'     => 'Gets the email a paid Reverb software order should be registered to, so the license reaches its buyer.',
+		'owns'      => 'Reverb orders',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -60,6 +68,7 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange' ),
 		'title'     => 'Reverb fees in margins',
 		'pitch'     => 'Takes Reverb\'s selling and payment fees out of each order, so the margin shown is the real payout.',
+		'owns'      => 'Reverb orders',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -76,6 +85,7 @@ return array(
 		'consumers' => array( 'mmi-google-services' ),
 		'title'     => 'Reverb competitors',
 		'pitch'     => 'Lists the Reverb shops selling what you sell and how often they undercut your price.',
+		'owns'      => 'Reverb listings and sales',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -84,6 +94,7 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange' ),
 		'title'     => 'Costs on Reverb orders',
 		'pitch'     => 'Writes XChange purchase costs onto past Reverb orders, for real profit per sale.',
+		'owns'      => 'Reverb orders',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -100,6 +111,7 @@ return array(
 		'consumers' => array( 'mmi-reverb-integration' ),
 		'title'     => 'Campaigns in Reverb sales',
 		'pitch'     => 'Puts a campaign\'s live listings into a Reverb sale, priced so the sale lands on your store price.',
+		'owns'      => 'Data Pipeline campaigns',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -108,6 +120,7 @@ return array(
 		'consumers' => array( 'mmi-accounting' ),
 		'title'     => 'Match card charges to Reverb orders',
 		'pitch'     => 'Matches card and bank charges to Reverb orders and records them as order costs.',
+		'owns'      => 'Reverb orders and their costs',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -118,6 +131,7 @@ return array(
 		'consumers' => array( 'mmi-reverb-integration' ),
 		'title'     => 'Cost and margin per listing',
 		'pitch'     => 'Shows each Reverb listing\'s XChange cost, profit and margin on the Products tab.',
+		'owns'      => 'XChange order costs and prices',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -142,6 +156,7 @@ return array(
 		'consumers' => array( 'mmi-data-pipeline' ),
 		'title'     => 'XChange web assets',
 		'pitch'     => 'Adds XChange\'s product images, long descriptions and system requirements to your imports.',
+		'owns'      => 'XChange web assets',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -167,6 +182,7 @@ return array(
 		'consumers' => array( 'mmi-data-pipeline' ),
 		'title'     => 'Brand support page',
 		'pitch'     => 'Saves the maker\'s own support page with a new brand, so license emails send customers to the people who built the product.',
+		'owns'      => 'Brand support pages',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -177,6 +193,7 @@ return array(
 		'consumers' => array( 'mmi-reverb-integration' ),
 		'title'     => 'Filter by supplier data',
 		'pitch'     => 'Filters products by any field in your supplier feeds, such as vendor, format or promotion.',
+		'owns'      => 'Supplier feed fields',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -185,6 +202,8 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange', 'mmi-distributors:skuport', 'mmi-distributors:plugivery' ),
 		'title'     => 'Supplier catalog browser',
 		'pitch'     => 'Fetches the supplier\'s full catalog on a schedule and lets you browse, filter and compare it here.',
+		'owns'      => '',
+		'debt'      => 'Phase 3: Distributors fetches its own feeds (ADR-0016)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -193,6 +212,8 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange', 'mmi-distributors:plugivery' ),
 		'title'     => 'Catalog counts and read quota',
 		'pitch'     => 'Shows how many products and images each vendor has in the feed, and how much of the API quota is left.',
+		'owns'      => '',
+		'debt'      => 'Phase 3: Distributors fetches its own feeds (ADR-0016)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -201,6 +222,7 @@ return array(
 		'consumers' => array( 'mmi-google-services' ),
 		'title'     => 'Fix product data at the source',
 		'pitch'     => 'Links each Merchant Center data problem to the import field mapping that fixes it for good.',
+		'owns'      => 'Data Pipeline field mappings',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -219,6 +241,7 @@ return array(
 		'consumers' => array( 'mmi-reverb-integration' ),
 		'title'     => 'Card and bank transactions',
 		'pitch'     => 'Imports card and bank transactions and matches them to orders, for profit you can reconcile.',
+		'owns'      => 'Card and bank transactions',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -229,42 +252,30 @@ return array(
 		'consumers' => array( 'mmi-reverb-integration' ),
 		'title'     => 'ShipStation tracking and label costs',
 		'pitch'     => 'Sends ShipStation tracking to Reverb automatically and counts each label\'s cost in the order\'s margin.',
+		'owns'      => '',
+		'debt'      => 'MMI-planned-improvements.md: Plugins that still need a sibling (ShipStation connection)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
 
 	/* ── Provider: mmi-google-services ────── */
-	'google.search_data'     => array(
+
+
+
+
+	'google.missing_views'   => array(
 		'provider'  => 'mmi-google-services',
 		'consumers' => array( 'mmi-seo' ),
-		'title'     => 'Google search data',
-		'pitch'     => 'Shows each page\'s Google clicks and impressions in the SEO box, with a one-click index check.',
-		'kind'      => 'ui',
-		'status'    => 'live',
-	),
-	'google.sitemap_resubmit' => array(
-		'provider'  => 'mmi-google-services',
-		'consumers' => array( 'mmi-seo' ),
-		'title'     => 'Sitemap resubmitted to Google',
-		'pitch'     => 'Resubmits your sitemap to Search Console whenever pages change, and checks it daily.',
+		'title'     => 'Missing pages visitors opened',
+		'pitch'     => 'Adds the missing pages people opened in the last 28 days, read from Google Analytics, to Addresses to fix.',
 		'kind'      => 'background',
 		'status'    => 'live',
 	),
-
-	'google.link_evidence'   => array(
+	'google.site_standing'  => array(
 		'provider'  => 'mmi-google-services',
 		'consumers' => array( 'mmi-seo' ),
-		'title'     => 'Broken links: what Google and crawlers saw',
-		'pitch'     => 'Shows whether Google has seen each broken link, which crawlers follow it, and whether its 404s fall after the fix.',
-		'kind'      => 'ui',
-		'status'    => 'live',
-	),
-
-	'google.address_issues'  => array(
-		'provider'  => 'mmi-google-services',
-		'consumers' => array( 'mmi-seo' ),
-		'title'     => 'Addresses Google finds broken',
-		'pitch'     => 'Adds every page Search Console reports as broken to Addresses to fix, with Google\'s reason and last visit.',
+		'title'     => 'Rival sites\' links in Who ranks above you',
+		'pitch'     => 'Shows how many sites link to each site that ranks above you, from the backlink map in Google Services.',
 		'kind'      => 'background',
 		'status'    => 'live',
 	),
@@ -275,6 +286,7 @@ return array(
 		'consumers' => array( 'mmi-google-services' ),
 		'title'     => 'Check and fix broken addresses',
 		'pitch'     => 'Opens every page Google reports as broken, says why, and suggests the page to redirect to.',
+		'owns'      => 'Addresses to fix and their checks',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -299,6 +311,8 @@ return array(
 		'consumers' => array( 'mmi-google-services' ),
 		'title'     => 'Ask AI about a PageSpeed finding',
 		'pitch'     => 'Reads your pages\' PageSpeed evidence with the AI set up in MMI SEO and proposes fixes you can try before turning them on.',
+		'owns'      => '',
+		'debt'      => 'MMI-planned-improvements.md: Plugins that still need a sibling (AI settings)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -307,6 +321,8 @@ return array(
 		'consumers' => array( 'mmi-google-services' ),
 		'title'     => 'AI suggestions for Cloudflare rules',
 		'pitch'     => 'Reads your Cloudflare rules and scraper networks with the AI set up in MMI SEO and suggests network changes you apply with one click.',
+		'owns'      => '',
+		'debt'      => 'MMI-planned-improvements.md: Plugins that still need a sibling (AI settings)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -325,6 +341,8 @@ return array(
 		'consumers' => array( 'mmi-distributors:xchange', 'mmi-distributors:skuport', 'mmi-distributors:plugivery' ),
 		'title'     => 'Promotions vs. your price',
 		'pitch'     => 'Compares each supplier promotion with your current price in the catalog browser.',
+		'owns'      => '',
+		'debt'      => 'Phase 3: Distributors fetches its own feeds (ADR-0016)',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
@@ -365,6 +383,7 @@ return array(
 		'consumers' => array( 'mmi-seo' ),
 		'title'     => 'Why products aren\'t ready for SEO',
 		'pitch'     => 'Shows why each product has no maker\'s description yet (no page found, page gone, site refused, not applied) and opens the place to fix it.',
+		'owns'      => 'Product content found by Data Pipeline',
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
