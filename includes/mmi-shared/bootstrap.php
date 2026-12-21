@@ -83,7 +83,7 @@ if ( ! defined( 'ABSPATH' ) && ! defined( 'MMI_SHARED_LIB_STANDALONE_TEST' ) ) {
  * plugin's registration would silently report the FIRST plugin's version
  * instead of its own, breaking negotiation entirely.
  */
-$mmi_shared_lib_this_copy_version = '1.59.3';
+$mmi_shared_lib_this_copy_version = '1.59.4';
 
 /**
  * This copy's own class-name-to-file map. Registered alongside version/dir
@@ -896,6 +896,13 @@ if ( ! function_exists( 'mmi_shared_assets_enqueue' ) ) {
 		}
 		if ( is_file( $dir . '/css/shared/admin-common.css' ) ) {
 			wp_register_style( 'mmi-admin-common', $url . 'css/shared/admin-common.css', array( 'mmi-suite-common' ), $ver );
+		}
+		// The library's own pages have no plugin behind them to load their
+		// stylesheet, so it loads here: they look the same on every site,
+		// whichever plugins are active.
+		$shared_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reads which page is open; nothing is saved
+		if ( in_array( $shared_page, array( 'mmi-dashboard', 'mmi-audit-log' ), true ) ) {
+			wp_enqueue_style( 'mmi-suite-common' );
 		}
 
 		$scripts = array(
