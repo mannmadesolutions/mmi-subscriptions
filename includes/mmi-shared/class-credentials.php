@@ -93,6 +93,28 @@ class MMI_Credentials {
 		return '';
 	}
 
+	/** The vault tab every supplier credential is filed under, whichever plugin saved it. */
+	const VAULT_TAB = 'Credentials & API Keys';
+
+	/**
+	 * Saves one value into the "Credentials & API Keys" vault, encrypted when its name is a secret.
+	 * Updates the row where it already is, so a key entered in one plugin is the key every plugin reads.
+	 */
+	public static function vault_save( string $field, string $value ): bool {
+		global $wpdb;
+		$table = MMI_Settings::ensure_table();
+		$value = self::seal_setting( $field, $value );
+		$tab   = $wpdb->get_var( $wpdb->prepare( "SELECT tab_name FROM {$table} WHERE field_name = %s LIMIT 1", $field ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from MMI_Settings
+		$now   = current_time( 'mysql' );
+		if ( $tab !== null ) {
+			$done = $wpdb->update( $table, array( 'field_value' => $value, 'updated_at' => $now ), array( 'tab_name' => $tab, 'field_name' => $field ) ) !== false;
+		} else {
+			$done = $wpdb->insert( $table, array( 'tab_name' => self::VAULT_TAB, 'field_name' => $field, 'field_value' => $value, 'created_at' => $now, 'updated_at' => $now ) ) !== false;
+		}
+		MMI_Settings::clear_cache();
+		return $done;
+	}
+
 	/** seal()/reveal() applied to a setting: the value itself when $key names a secret, else secret-named array keys. */
 	public static function seal_setting( string $key, $value ) {
 		return self::walk( $key, $value, true );
