@@ -186,8 +186,26 @@ return array(
 		'kind'      => 'ui',
 		'status'    => 'live',
 	),
+	'distributors.feeds' => array(
+		'provider'  => 'mmi-distributors',
+		'consumers' => array( 'mmi-data-pipeline' ),
+		'title'     => 'Distributor feeds',
+		'pitch'     => 'Connects XChange, SkuPort, Plugivery and JDS and sends their products, prices and stock here as data sources.',
+		'owns'      => 'Distributor connections',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
 
 	/* ── Provider: mmi-data-pipeline ────── */
+	'pipeline.distributor_feeds' => array(
+		'provider'  => 'mmi-data-pipeline',
+		'consumers' => array( 'mmi-distributors:xchange', 'mmi-distributors:skuport', 'mmi-distributors:plugivery', 'mmi-distributors:jds' ),
+		'title'     => 'Import distributor products',
+		'pitch'     => 'Takes the distributor\'s feed as a data source and imports its products, prices and stock on your schedule.',
+		'owns'      => 'Data sources and imports',
+		'kind'      => 'ui',
+		'status'    => 'live',
+	),
 	'pipeline.source_filter' => array(
 		'provider'  => 'mmi-data-pipeline',
 		'consumers' => array( 'mmi-reverb-integration' ),
@@ -209,9 +227,9 @@ return array(
 	),
 	'pipeline.feed_counts'   => array(
 		'provider'  => 'mmi-data-pipeline',
-		'consumers' => array( 'mmi-distributors:xchange', 'mmi-distributors:plugivery' ),
-		'title'     => 'Catalog counts and read quota',
-		'pitch'     => 'Shows how many products and images each vendor has in the feed, and how much of the API quota is left.',
+		'consumers' => array( 'mmi-distributors:xchange' ),
+		'title'     => 'Catalog counts',
+		'pitch'     => 'Shows how many products and images each vendor has in the feed.',
 		'owns'      => '',
 		'debt'      => 'Phase 3: Distributors fetches its own feeds (ADR-0016)',
 		'kind'      => 'ui',
