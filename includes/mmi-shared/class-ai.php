@@ -31,7 +31,7 @@
  *
  * Seams (neutral names, ADR-0012 addendum):
  *  - 'mmi_ai_settings_location'  where people set AI up, for messages ("SEO → AI").
- *  - 'mmi_ai_claude_code_run'    see MMI_AI_Claude_Code.
+ *  - 'mmi_ai_claude_code_run', 'mmi_ai_claude_code_billed_allowed'  see MMI_AI_Claude_Code.
  *
  * Do not hand-edit this file in a single plugin; edit the canonical source in
  * mmi-admin/lib/mmi-shared/ and run lib/sync-to-plugins.sh.
@@ -177,7 +177,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 
 		/** Every setting key, for moving them and for tests. */
 		public static function setting_keys(): array {
-			$keys = array( self::OPT_PROVIDER, self::OPT_LANGUAGE, self::OPT_CAP, self::OPT_USAGE, 'claude_code_model', 'claude_code_paused' );
+			$keys = array( self::OPT_PROVIDER, self::OPT_LANGUAGE, self::OPT_CAP, self::OPT_USAGE, 'claude_code_model', 'claude_code_paused', 'claude_code_billed' );
 			foreach ( array_keys( self::PROVIDERS ) as $slug ) {
 				array_push( $keys, $slug . '_access', $slug . '_api_key', $slug . '_model', $slug . '_models' );
 			}
@@ -244,7 +244,10 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 				// Worded for MMI SEO 2.4.0 and older, whose AI tab still shows it greyed out until that plugin updates.
 				return array( 'available' => false, 'label' => __( 'Plan', 'mmi-shared' ), 'note' => __( 'Not available. Use an API key.', 'mmi-shared' ) );
 			}
-			return array( 'available' => true, 'label' => __( 'Claude Pro or Max plan', 'mmi-shared' ), 'note' => __( 'Uses Claude Code signed in on this server; nothing is billed per request.', 'mmi-shared' ) );
+			if ( ! MMI_AI_Claude_Code::billed_allowed() ) {
+				return array( 'available' => true, 'label' => __( 'Claude Pro or Max plan', 'mmi-shared' ), 'note' => __( 'Uses Claude Code signed in on this server; nothing is billed per request.', 'mmi-shared' ) );
+			}
+			return array( 'available' => true, 'label' => __( 'Claude plan or Claude Code sign-in', 'mmi-shared' ), 'note' => __( 'Uses Claude Code signed in on this server. With a Claude Pro or Max plan nothing is billed per request; with an Anthropic Console account each request is billed to it.', 'mmi-shared' ) );
 		}
 
 		/** How a provider connects: 'plan' where its plan is offered and chosen, else 'key'. */
@@ -259,10 +262,17 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return $slug !== '' && self::access( $slug ) === self::ACCESS_PLAN;
 		}
 
-		/** Who writes, for people: "Claude Pro or Max plan" or the provider's name. */
+		/** Writing costs money per request: an API key, or a Claude Code sign-in that isn't a plan. */
+		public static function billed(): bool {
+			return ! self::on_subscription() || MMI_AI_Claude_Code::billed();
+		}
+
+		/** Who writes, for people: "Claude Pro or Max plan", the billed sign-in, or the provider's name. */
 		public static function label(): string {
-			$slug = self::provider();
-			return self::on_subscription() ? self::plan_info( $slug )['label'] : self::name( $slug );
+			if ( ! self::on_subscription() ) {
+				return self::name( self::provider() );
+			}
+			return self::billed() ? __( 'Claude Code sign-in, billed per request', 'mmi-shared' ) : __( 'Claude Pro or Max plan', 'mmi-shared' );
 		}
 
 		/** Bulk runs need an API key: a plan writes one item at a time, by a person's click. */
@@ -519,8 +529,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			$slug = self::provider();
 			if ( ! self::ready() ) {
 				$off = self::on_subscription()
-					/* translators: %s: where AI is set up */
-					? sprintf( __( 'AI writing isn\'t set up: Claude Code on this server isn\'t signed in with a Claude Pro or Max plan. Open %s for the steps.', 'mmi-shared' ), self::where() )
+					? MMI_AI_Claude_Code::not_ready()
 					/* translators: %s: where AI is set up */
 					: sprintf( __( 'AI writing isn\'t set up: choose a provider, save its API key and pick a model on %s.', 'mmi-shared' ), self::where() );
 				return new WP_Error( 'mmi_ai_off', $off, array( 'stop' => true ) );

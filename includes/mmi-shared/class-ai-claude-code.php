@@ -7,9 +7,12 @@
  *
  * The plugin never signs anyone in and never sees a token: the person signs
  * the CLI in themselves (`claude auth login`, as the user the site runs as),
- * and this class only asks the CLI how it is signed in. Only a subscription
- * sign-in (authMethod claude.ai) is used; a Console sign-in bills API usage,
- * so it is refused with a pointer to the API-key providers instead.
+ * and this class only asks the CLI how it is signed in. Any sign-in the CLI
+ * offers can be used: Anthropic's terms don't let a product restrict them. One
+ * that isn't a plan (a Console account, an API key, a cloud provider) bills each
+ * request, so it is used only after an administrator agrees to that on the AI
+ * settings (OPT_BILLED). A site that must never be billed says no with the
+ * `mmi_ai_claude_code_billed_allowed` filter.
  *
  * Each call: prompt on stdin as stream-json (so pictures can go along), no
  * tools, no MCP, no session files, a clean env with no provider key and an
@@ -52,10 +55,11 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		 * With thinking off a call takes 2-5 s.
 		 */
 		const TIMEOUT    = 45;
-		const STATUS_KEY = 'mmi_ai_claude_code_status';
+		const STATUS_KEY = 'mmi_ai_claude_code_status_2'; // _2 since 1.60.5: the status gained 'key'
 		const STATUS_TTL = 600;
 		const OPT_PAUSED = 'claude_code_paused'; // MMI_AI setting: unix time a call used extra usage
 		const OPT_MODEL  = 'claude_code_model';
+		const OPT_BILLED = 'claude_code_billed'; // MMI_AI setting: '1' = an administrator agreed to a sign-in that bills each request
 		const PAUSE_S    = DAY_IN_SECONDS;
 		const RUN_FILTER        = 'mmi_ai_claude_code_run';
 		const LEGACY_RUN_FILTER = 'mmi_seo_claude_code_run';
@@ -140,7 +144,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		 * How the CLI is set up here, asked of `claude auth status` (no model call,
 		 * well under a second) and kept STATUS_TTL.
 		 *
-		 * @return array{exec:bool, bin:string, version:string, logged_in:bool, method:string, plan:string, email:string}
+		 * @return array{exec:bool, bin:string, version:string, logged_in:bool, method:string, plan:string, email:string, key:string}
 		 */
 		public static function status( bool $fresh = false ): array {
 			static $status = null;
@@ -152,7 +156,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 				$status = $cached;
 				return $status;
 			}
-			$status = array( 'exec' => self::can_exec(), 'bin' => '', 'version' => '', 'logged_in' => false, 'method' => '', 'plan' => '', 'email' => '' );
+			$status = array( 'exec' => self::can_exec(), 'bin' => '', 'version' => '', 'logged_in' => false, 'method' => '', 'plan' => '', 'email' => '', 'key' => '' );
 			if ( $status['exec'] ) {
 				$status['bin'] = self::find_bin();
 			}
@@ -164,6 +168,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 					$status['method']    = (string) ( $auth['authMethod'] ?? '' );
 					$status['plan']      = (string) ( $auth['subscriptionType'] ?? '' );
 					$status['email']     = sanitize_email( (string) ( $auth['email'] ?? '' ) );
+					$status['key']       = (string) ( $auth['apiKeySource'] ?? '' );
 				}
 			}
 			set_transient( self::STATUS_KEY, $status, self::STATUS_TTL );
@@ -175,10 +180,62 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			delete_transient( self::STATUS_KEY );
 		}
 
-		/** Signed in with a subscription, so a call can run. */
-		public static function ready(): bool {
+		/**
+		 * Signed in with a Claude plan, so nothing is billed per request. The CLI also reports authMethod claude.ai for
+		 * a Console sign-in that made an API key; only apiKeySource tells that one apart.
+		 */
+		public static function on_plan(): bool {
 			$s = self::status();
-			return $s['bin'] !== '' && $s['logged_in'] && $s['method'] === 'claude.ai';
+			return $s['bin'] !== '' && $s['logged_in'] && $s['method'] === 'claude.ai' && ( $s['key'] ?? '' ) === '';
+		}
+
+		/** Signed in some other way (Console, API key, cloud provider): each request is billed to that account. */
+		public static function billed(): bool {
+			$s = self::status();
+			return $s['bin'] !== '' && $s['logged_in'] && ! self::on_plan();
+		}
+
+		/** Whether this site may use a billed sign-in at all (mannmade.us never does). */
+		public static function billed_allowed(): bool {
+			return (bool) apply_filters( 'mmi_ai_claude_code_billed_allowed', true );
+		}
+
+		/** Whether an administrator agreed to be billed per request. */
+		public static function billed_agreed(): bool {
+			return self::billed_allowed() && (string) MMI_AI::get( self::OPT_BILLED, '' ) === '1';
+		}
+
+		/**
+		 * Keep the administrator's answer about a billed sign-in, from a settings form that showed the question
+		 * ($agreed null: it didn't). A plan sign-in clears it, so a later change of account asks again.
+		 *
+		 * @return bool Whether the setting changed.
+		 */
+		public static function save_billed( ?bool $agreed ): bool {
+			$was = (string) MMI_AI::get( self::OPT_BILLED, '' );
+			$now = self::on_plan() || ! self::billed_allowed() ? '' : ( $agreed === null ? $was : ( $agreed ? '1' : '' ) );
+			if ( $now === $was ) {
+				return false;
+			}
+			MMI_AI::set( self::OPT_BILLED, $now );
+			return true;
+		}
+
+		/** Signed in with a plan, or with a billed account an administrator agreed to, so a call can run. */
+		public static function ready(): bool {
+			return self::on_plan() || ( self::billed() && self::billed_agreed() );
+		}
+
+		/** Why no call can run, for people. */
+		public static function not_ready(): string {
+			if ( self::billed() ) {
+				return self::billed_allowed()
+					/* translators: %s: where AI is set up */
+					? sprintf( __( 'Claude Code on this server is signed in with an account that bills each request. Agree to that on %s, or sign it in with a Claude Pro or Max plan.', 'mmi-shared' ), MMI_AI::where() )
+					: __( 'Claude Code on this server is signed in with an account that bills each request, which this site never uses. Sign it in with a Claude Pro or Max plan.', 'mmi-shared' );
+			}
+			/* translators: %s: where AI is set up */
+			return sprintf( __( 'Claude Code on this server isn\'t signed in. Open %s for the steps.', 'mmi-shared' ), MMI_AI::where() );
 		}
 
 		/** Whether a site runner (the filter) takes the calls instead of the CLI run here. */
@@ -189,7 +246,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		/** Unix time plan calls were paused for using extra usage (0 when not paused). */
 		public static function paused_at(): int {
 			$at = (int) MMI_AI::get( self::OPT_PAUSED, 0 );
-			return $at && time() - $at < self::PAUSE_S ? $at : 0;
+			return $at && ! self::billed() && time() - $at < self::PAUSE_S ? $at : 0;
 		}
 
 		/** The chosen Claude model, or DEFAULT_MODEL when the saved one isn't in MODELS. */
@@ -245,8 +302,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			}
 			if ( ! is_array( $out ) ) {
 				if ( ! self::ready() ) {
-					/* translators: %s: where AI is set up */
-					return new WP_Error( 'mmi_ai_off', sprintf( __( 'Claude Code on this server isn\'t signed in with a Claude Pro or Max plan. Open %s for the steps.', 'mmi-shared' ), MMI_AI::where() ), array( 'stop' => true ) );
+					return new WP_Error( 'mmi_ai_off', self::not_ready(), array( 'stop' => true ) );
 				}
 				$out = self::run( $system, $schema, $content, $model, $timeout, $thinking );
 			}
@@ -308,6 +364,9 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 				if ( ( $d['type'] ?? '' ) === 'rate_limit_event' && ! empty( $d['rate_limit_info']['isUsingOverage'] ) ) {
 					MMI_AI::set( self::OPT_PAUSED, time() );
 					MMI_AI::log( 'warn', '[AI] A Claude subscription call used extra usage; subscription calls paused for a day.' );
+				}
+				if ( ( $d['subtype'] ?? '' ) === 'init' && ! in_array( (string) ( $d['apiKeySource'] ?? 'none' ), array( '', 'none' ), true ) && ! self::billed() ) {
+					self::forget_status(); // the sign-in was changed to a billed one since it was last asked: the next call asks again
 				}
 				if ( ( $d['type'] ?? '' ) === 'result' ) {
 					$out = $d;
