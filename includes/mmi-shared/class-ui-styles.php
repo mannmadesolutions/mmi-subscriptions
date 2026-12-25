@@ -66,7 +66,7 @@ class MMI_UI_Styles {
 	 * class-style-usage-scanner.php's MARKER_CLASSES and tab-style-manager.php's
 	 * preview markup already hard-code: header, cards-footers, tables-rows,
 	 * buttons, logs, stat-tiles, pagination, modals, badges,
-	 * collapsible-sections, toggles, toolbar, widget-grid, animations,
+	 * collapsible-sections, section-headers, toggles, toolbar, widget-grid, animations,
 	 * tooltips. "Brand colors" (brand-colors) has no marker class: it is
 	 * the color layer under all of them.
 	 */
@@ -201,11 +201,21 @@ class MMI_UI_Styles {
 			),
 			'Collapsible Sections' => array(
 				'section_radius'              => array( 'type' => 'spacing', 'label' => 'Corner Radius',      'css_var' => '--mmi-section-radius',              'default' => '8px' ),
-				'section_header_padding'      => array( 'type' => 'spacing', 'label' => 'Header Padding',     'css_var' => '--mmi-section-header-padding',      'default' => '11px 20px' ),
-				'section_header_bg'           => array( 'type' => 'color',   'label' => 'Header Background',  'css_var' => '--mmi-section-header-bg',           'default' => '#f5f5f5' ),
-				'section_header_border_color' => array( 'type' => 'color',   'label' => 'Header Border',      'css_var' => '--mmi-section-header-border-color', 'default' => '#e0e0e0' ),
 				'section_content_padding'     => array( 'type' => 'spacing', 'label' => 'Content Padding',    'css_var' => '--mmi-section-content-padding',     'default' => '14px' ),
 				'section_description_color'   => array( 'type' => 'color',   'label' => 'Description Text',   'css_var' => '--mmi-section-description-color',   'default' => '#666666' ),
+			),
+			// .mmi-section-header, the grey band atop every page section and collapsible section (its own group since
+			// shared lib 1.60.3, 2026-12-25; padding, background and border were under Collapsible Sections).
+			'Section Headers' => array(
+				'section_header_gap'               => array( 'type' => 'spacing', 'label' => 'Gap Between Text and Buttons',      'css_var' => '--mmi-section-header-gap',               'default' => '16px' ),
+				'section_header_title_gap'         => array( 'type' => 'spacing', 'label' => 'Gap Between Title and Description', 'css_var' => '--mmi-section-header-title-gap',         'default' => '4px' ),
+				'section_header_padding'           => array( 'type' => 'spacing', 'label' => 'Padding',          'css_var' => '--mmi-section-header-padding',           'default' => '11px 20px' ),
+				'section_header_bg'                => array( 'type' => 'color',   'label' => 'Background',       'css_var' => '--mmi-section-header-bg',                'default' => '#f5f5f5' ),
+				'section_header_border_color'      => array( 'type' => 'color',   'label' => 'Bottom Border',    'css_var' => '--mmi-section-header-border-color',      'default' => '#e0e0e0' ),
+				'section_header_title_size'        => array( 'type' => 'spacing', 'label' => 'Title Size',       'css_var' => '--mmi-section-header-title-size',        'default' => '16px' ),
+				'section_header_title_color'       => array( 'type' => 'color',   'label' => 'Title Text',       'css_var' => '--mmi-section-header-title-color',       'default' => '#1d2327' ),
+				'section_header_description_color' => array( 'type' => 'color',   'label' => 'Description Text', 'css_var' => '--mmi-section-header-description-color', 'default' => '#646970' ),
+				'section_header_icon_color'        => array( 'type' => 'color',   'label' => 'Icon',             'css_var' => '--mmi-section-header-icon-color',        'default' => '', 'optional' => true, 'follows' => '--mmi-primary', 'note' => 'Empty: Brand primary. Buttons in the band follow Button Styles → Section headers.' ),
 			),
 			'Toggles'       => array(
 				'toggle_track_bg' => array( 'type' => 'color', 'label' => 'Track Background (off)', 'css_var' => '--mmi-toggle-track-bg', 'default' => '#cccccc', 'note' => 'Checked color uses the suite brand color (--mmi-primary), not a field here. Size/knob geometry is fixed — see mmi-suite-common.css comment.' ),

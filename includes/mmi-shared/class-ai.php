@@ -1,10 +1,10 @@
 <?php
 /**
  * MMI_AI — one AI provider setup for every MMI plugin: OpenAI, Anthropic
- * (Claude), Google Gemini, Mistral or DeepSeek, each connected with an API key
- * or, where the provider allows its plans to be used this way, with a plan
- * (plan_info()). Today that is Claude Pro or Max, through Claude Code signed in
- * on the site's own server (MMI_AI_Claude_Code).
+ * (Claude), Google Gemini, Mistral or DeepSeek, each connected with an API key.
+ * On a site MannMade runs and has unlocked (plans_unlocked()), Claude can also
+ * connect with a Pro or Max plan, through Claude Code signed in on the site's
+ * own server (MMI_AI_Claude_Code).
  *
  * mmi-seo, mmi-data-pipeline and any other plugin share one provider, one key
  * per provider and one daily cap: a store sets AI up once, whichever plugin it
@@ -33,6 +33,7 @@
  * Seams (neutral names, ADR-0012 addendum):
  *  - 'mmi_ai_settings_location'  where people set AI up, for messages ("SEO → AI").
  *  - 'mmi_ai_claude_code_run'    see MMI_AI_Claude_Code.
+ *  - 'mmi_ai_plans_unlocked'     true on the license server's own site.
  *
  * Do not hand-edit this file in a single plugin; edit the canonical source in
  * mmi-admin/lib/mmi-shared/ and run lib/sync-to-plugins.sh.
@@ -68,6 +69,8 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		const LEGACY_PLAN = 'claude_code';
 		const ACCESS_PLAN = 'plan';
 		const ACCESS_KEY  = 'key';
+		/** License feature flag that lets a site MannMade runs use a plan (plans_unlocked()). */
+		const PLAN_FEATURE = 'claude_plan';
 
 		/** Throttler profile: one request at a time, with room for the provider's own limits. */
 		const THROTTLE = array( 'min_gap_ms' => 500, 'backoff_ms' => 5000, 'max_backoff_ms' => 60000, 'transient_ttl' => 120 );
@@ -232,24 +235,28 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		}
 
 		/**
-		 * Whether a provider's plan can be used here instead of an API key, and why
-		 * not when it can't. Only plans the provider allows to be used from the
-		 * site's own server, run headless with every tool off, are offered.
+		 * Whether plans can be used on this site at all. Anthropic doesn't permit a product to route requests through
+		 * its users' plan (code.claude.com/docs/en/legal-and-compliance), so no customer's site offers one and no
+		 * screen mentions it. A site MannMade runs is unlocked by its own license (the PLAN_FEATURE flag, set by staff
+		 * in License Manager and signed by the license server) or, on the license server itself, by the filter.
+		 */
+		public static function plans_unlocked(): bool {
+			return (bool) apply_filters( 'mmi_ai_plans_unlocked', false ) || mmi_license_has_feature( self::PLAN_FEATURE );
+		}
+
+		/**
+		 * Whether a provider's plan can be used here instead of an API key. Claude's is the only one: the others don't
+		 * allow it, or their command-line tools aren't proven unable to read the server's files (mmi-seo's
+		 * docs/architecture.md). A plan that isn't available is never shown.
 		 *
 		 * @return array{available:bool, label:string, note:string}
 		 */
 		public static function plan_info( string $slug ): array {
-			switch ( $slug ) {
-				case 'anthropic':
-					return array( 'available' => true, 'label' => __( 'Claude Pro or Max plan', 'mmi-shared' ), 'note' => __( 'Uses Claude Code signed in on this server; nothing is billed per request.', 'mmi-shared' ) );
-				case 'openai':
-					return array( 'available' => false, 'label' => __( 'ChatGPT plan', 'mmi-shared' ), 'note' => __( 'Not offered yet. A ChatGPT plan runs through OpenAI\'s Codex CLI, whose command tools can\'t yet be confirmed switched off, and page text must never be able to make it read files on the server. Use an API key.', 'mmi-shared' ) );
-				case 'gemini':
-					return array( 'available' => false, 'label' => __( 'Google AI Pro or Ultra plan', 'mmi-shared' ), 'note' => __( 'Google doesn\'t allow its consumer plans to be used from other applications (Antigravity CLI terms), so Gemini works with an API key.', 'mmi-shared' ) );
-				case 'mistral':
-					return array( 'available' => false, 'label' => __( 'Le Chat Pro plan', 'mmi-shared' ), 'note' => __( 'Not offered yet. Mistral allows Le Chat Pro through its Vibe CLI; it is added once it has been tested on a server. Use an API key.', 'mmi-shared' ) );
+			if ( $slug !== 'anthropic' || ! self::plans_unlocked() ) {
+				// Worded for MMI SEO 2.4.0 and older, whose AI tab still shows it greyed out until that plugin updates.
+				return array( 'available' => false, 'label' => __( 'Plan', 'mmi-shared' ), 'note' => __( 'Not available. Use an API key.', 'mmi-shared' ) );
 			}
-			return array( 'available' => false, 'label' => __( 'Plan', 'mmi-shared' ), 'note' => __( 'This provider has no plan that can be used this way, so it works with an API key.', 'mmi-shared' ) );
+			return array( 'available' => true, 'label' => __( 'Claude Pro or Max plan', 'mmi-shared' ), 'note' => __( 'Uses Claude Code signed in on this server; nothing is billed per request.', 'mmi-shared' ) );
 		}
 
 		/** How a provider connects: 'plan' where its plan is offered and chosen, else 'key'. */

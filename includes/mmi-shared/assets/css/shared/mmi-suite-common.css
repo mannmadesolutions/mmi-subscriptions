@@ -4305,9 +4305,9 @@ body.mmi-page .mmi-toolbar label:not([hidden]) {
  * button) and a `.mmi-section-content`. Add `.collapsed` to the outer element
  * to hide the content and rotate the toggle chevron; toggle via JS.
  */
-/* --mmi-section-radius/-header-padding/-header-bg/-header-border-color/
-   -content-padding/-description-color are Style Manager's Collapsible
-   Sections group (class-ui-styles.php) — nested var() fallbacks, so a site
+/* --mmi-section-radius/-content-padding/-description-color are Style
+   Manager's Collapsible Sections group, --mmi-section-header-* its Section
+   Headers group (class-ui-styles.php) — nested var() fallbacks, so a site
    that hasn't published styles renders the built-in values. */
 .mmi-collapsible-section {
     background: #fff;
@@ -4320,6 +4320,7 @@ body.mmi-page .mmi-toolbar label:not([hidden]) {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: var(--mmi-section-header-gap, 16px);
     padding: var(--mmi-section-header-padding, 11px 20px);
     background: var(--mmi-section-header-bg, #f5f5f5);
     border-bottom: 2px solid var(--mmi-section-header-border-color, #e0e0e0);
@@ -4330,10 +4331,18 @@ body.mmi-page .mmi-toolbar label:not([hidden]) {
 .mmi-section-header h3,
 .mmi-section-header h4 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--mmi-section-header-title-size, 16px);
+    color: var(--mmi-section-header-title-color, #1d2327);
     display: flex;
     align-items: center;
     gap: 8px;
+}
+
+/* In the band the description sits just under its title, with no margin
+   below it, so the text and the buttons beside it center on each other. */
+.mmi-section-header .mmi-process-section-description {
+    margin: var(--mmi-section-header-title-gap, 4px) 0 0;
+    color: var(--mmi-section-header-description-color, #646970);
 }
 
 .mmi-section-content {
@@ -4348,7 +4357,6 @@ body.mmi-page .mmi-toolbar label:not([hidden]) {
     flex-wrap: wrap;
     gap: 8px;
     flex-shrink: 0;
-    margin-left: 16px;
 }
 
 /* Nothing to show yet: one line, optionally a button after it, inside a
@@ -4455,7 +4463,7 @@ td.mmi-empty-state {
 }
 
 .mmi-process-section-header .dashicons {
-    color: #45852C;
+    color: var(--mmi-section-header-icon-color, var(--mmi-primary, #45852C));
     font-size: 18px;
 }
 

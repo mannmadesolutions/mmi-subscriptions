@@ -281,6 +281,26 @@ if ( ! function_exists( 'mmi_is_licensed' ) ) {
 	}
 }
 
+if ( ! function_exists( 'mmi_license_has_feature' ) ) {
+	/**
+	 * Whether any active license on this site carries $feature (Feature Flags on License Manager's Edit License).
+	 * Read from the signed claim only: the row's own 'features' field is display data anyone could edit.
+	 */
+	function mmi_license_has_feature( string $feature ): bool {
+		if ( ! class_exists( 'MMI_Settings' ) ) {
+			return false;
+		}
+		foreach ( (array) MMI_Settings::get( 'mmi_license_scopes', array() ) as $scope ) {
+			$row   = MMI_Settings::get( 'mmi_license_' . $scope );
+			$claim = is_array( $row ) ? mmi_license_verified_claim( $row, (string) $scope ) : null;
+			if ( $claim && in_array( $feature, (array) ( $claim['features'] ?? array() ), true ) && mmi_license_scope_is_active( (string) $scope ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'mmi_is_trial_active' ) ) {
 	/**
 	 * Returns true if the currently-active license for $scope is a trial.
