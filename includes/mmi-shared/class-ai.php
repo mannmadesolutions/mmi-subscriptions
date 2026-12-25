@@ -2,9 +2,8 @@
 /**
  * MMI_AI — one AI provider setup for every MMI plugin: OpenAI, Anthropic
  * (Claude), Google Gemini, Mistral or DeepSeek, each connected with an API key.
- * On a site MannMade runs and has unlocked (plans_unlocked()), Claude can also
- * connect with a Pro or Max plan, through Claude Code signed in on the site's
- * own server (MMI_AI_Claude_Code).
+ * Claude can also connect with the person's own Pro or Max plan, through Claude
+ * Code they signed in on the site's own server (MMI_AI_Claude_Code).
  *
  * mmi-seo, mmi-data-pipeline and any other plugin share one provider, one key
  * per provider and one daily cap: a store sets AI up once, whichever plugin it
@@ -33,7 +32,6 @@
  * Seams (neutral names, ADR-0012 addendum):
  *  - 'mmi_ai_settings_location'  where people set AI up, for messages ("SEO → AI").
  *  - 'mmi_ai_claude_code_run'    see MMI_AI_Claude_Code.
- *  - 'mmi_ai_plans_unlocked'     true on the license server's own site.
  *
  * Do not hand-edit this file in a single plugin; edit the canonical source in
  * mmi-admin/lib/mmi-shared/ and run lib/sync-to-plugins.sh.
@@ -69,8 +67,6 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		const LEGACY_PLAN = 'claude_code';
 		const ACCESS_PLAN = 'plan';
 		const ACCESS_KEY  = 'key';
-		/** License feature flag that lets a site MannMade runs use a plan (plans_unlocked()). */
-		const PLAN_FEATURE = 'claude_plan';
 
 		/** Throttler profile: one request at a time, with room for the provider's own limits. */
 		const THROTTLE = array( 'min_gap_ms' => 500, 'backoff_ms' => 5000, 'max_backoff_ms' => 60000, 'transient_ttl' => 120 );
@@ -235,24 +231,16 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		}
 
 		/**
-		 * Whether plans can be used on this site at all. Anthropic doesn't permit a product to route requests through
-		 * its users' plan (code.claude.com/docs/en/legal-and-compliance), so no customer's site offers one and no
-		 * screen mentions it. A site MannMade runs is unlocked by its own license (the PLAN_FEATURE flag, set by staff
-		 * in License Manager and signed by the license server) or, on the license server itself, by the filter.
-		 */
-		public static function plans_unlocked(): bool {
-			return (bool) apply_filters( 'mmi_ai_plans_unlocked', false ) || mmi_license_has_feature( self::PLAN_FEATURE );
-		}
-
-		/**
-		 * Whether a provider's plan can be used here instead of an API key. Claude's is the only one: the others don't
-		 * allow it, or their command-line tools aren't proven unable to read the server's files (mmi-seo's
+		 * Whether a provider's plan can be used here instead of an API key. Claude's is the only one: the person signs the
+		 * unmodified Claude Code CLI in on their own server with their own plan, which Anthropic allows
+		 * (code.claude.com/docs/en/legal-and-compliance, "Can customers offer Claude Code in their products?"). The others
+		 * don't allow it, or their command-line tools aren't proven unable to read the server's files (mmi-seo's
 		 * docs/architecture.md). A plan that isn't available is never shown.
 		 *
 		 * @return array{available:bool, label:string, note:string}
 		 */
 		public static function plan_info( string $slug ): array {
-			if ( $slug !== 'anthropic' || ! self::plans_unlocked() ) {
+			if ( $slug !== 'anthropic' ) {
 				// Worded for MMI SEO 2.4.0 and older, whose AI tab still shows it greyed out until that plugin updates.
 				return array( 'available' => false, 'label' => __( 'Plan', 'mmi-shared' ), 'note' => __( 'Not available. Use an API key.', 'mmi-shared' ) );
 			}
