@@ -61,6 +61,8 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		const OPT_MODEL  = 'claude_code_model';
 		const OPT_BILLED = 'claude_code_billed'; // MMI_AI setting: '1' = an administrator agreed to a sign-in that bills each request
 		const PAUSE_S    = DAY_IN_SECONDS;
+		/** PHP functions a call can't do without. Hosts that block one usually block all three (RunCloud's default list does). */
+		const NEEDS      = array( 'proc_open', 'proc_close', 'proc_terminate' );
 		const RUN_FILTER        = 'mmi_ai_claude_code_run';
 		const LEGACY_RUN_FILTER = 'mmi_seo_claude_code_run';
 
@@ -133,11 +135,21 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 
 		/** Whether this server lets PHP start a program at all. */
 		public static function can_exec(): bool {
-			if ( ! function_exists( 'proc_open' ) ) {
-				return false;
-			}
-			$disabled = array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) );
-			return ! in_array( 'proc_open', $disabled, true );
+			return ! self::blocked();
+		}
+
+		/** The functions in NEEDS this site's PHP blocks (function_exists() is false for a disabled one). */
+		public static function blocked(): array {
+			return array_values( array_filter( self::NEEDS, static fn( $fn ) => ! function_exists( $fn ) ) );
+		}
+
+		/** What to change at the host when PHP can't start Claude Code, for people. */
+		public static function blocked_note(): string {
+			return sprintf(
+				/* translators: %s: PHP function names */
+				__( 'This site\'s PHP settings block %s, so the site can\'t start Claude Code. To use it, remove all of these from disable_functions in this site\'s PHP settings at your host, then reload this page. PHP code on this site can then start programs on the server. Or use an API key.', 'mmi-shared' ),
+				implode( ', ', self::blocked() )
+			);
 		}
 
 		/**
@@ -152,7 +164,8 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 				return $status;
 			}
 			$cached = $fresh ? false : get_transient( self::STATUS_KEY );
-			if ( is_array( $cached ) ) {
+			// WP-CLI and the web server share this copy but often not the same PHP limits: one that found the other way is asked again.
+			if ( is_array( $cached ) && ! empty( $cached['exec'] ) === self::can_exec() ) {
 				$status = $cached;
 				return $status;
 			}
@@ -228,6 +241,9 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 
 		/** Why no call can run, for people. */
 		public static function not_ready(): string {
+			if ( ! self::can_exec() ) {
+				return self::blocked_note();
+			}
 			if ( self::billed() ) {
 				return self::billed_allowed()
 					/* translators: %s: where AI is set up */
