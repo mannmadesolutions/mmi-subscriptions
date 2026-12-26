@@ -31,6 +31,8 @@
  * the site's own call log). The filter's name before shared library 1.48.0,
  * `mmi_seo_claude_code_run`, is still applied.
  *
+ * How the program is started, here or by the AI helper where the host blocks that: MMI_AI_Local.
+ *
  * Always one item at a time and only with a person there.
  *
  * Lifted from mmi-seo's MMI_SEO\Claude_Code (shared library 1.48.0).
@@ -61,8 +63,6 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		const OPT_MODEL  = 'claude_code_model';
 		const OPT_BILLED = 'claude_code_billed'; // MMI_AI setting: '1' = an administrator agreed to a sign-in that bills each request
 		const PAUSE_S    = DAY_IN_SECONDS;
-		/** PHP functions a call can't do without. Hosts that block one usually block all three (RunCloud's default list does). */
-		const NEEDS      = array( 'proc_open', 'proc_close', 'proc_terminate' );
 		const RUN_FILTER        = 'mmi_ai_claude_code_run';
 		const LEGACY_RUN_FILTER = 'mmi_seo_claude_code_run';
 
@@ -85,25 +85,15 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			self::$cap = max( 0, $seconds );
 		}
 
-		/** Home directory of the user PHP runs as (where the CLI keeps its sign-in). */
-		public static function home(): string {
-			$home = (string) getenv( 'HOME' );
-			if ( $home === '' && function_exists( 'posix_getpwuid' ) && function_exists( 'posix_geteuid' ) ) {
-				$user = posix_getpwuid( posix_geteuid() );
-				$home = is_array( $user ) ? (string) ( $user['dir'] ?? '' ) : '';
-			}
-			return untrailingslashit( $home );
+		/** The seconds a call gets: the caller's, or TIMEOUT when it gave none, under cap_timeout()'s cap. */
+		public static function allowed_timeout( int $timeout ): int {
+			$timeout = $timeout > 0 ? $timeout : self::TIMEOUT;
+			return self::$cap > 0 ? min( $timeout, self::$cap ) : $timeout;
 		}
 
 		/** The user PHP runs as, to name in the sign-in steps. */
 		public static function os_user(): string {
-			if ( function_exists( 'posix_getpwuid' ) && function_exists( 'posix_geteuid' ) ) {
-				$user = posix_getpwuid( posix_geteuid() );
-				if ( is_array( $user ) && ! empty( $user['name'] ) ) {
-					return (string) $user['name'];
-				}
-			}
-			return (string) get_current_user();
+			return MMI_AI_Local::os_user();
 		}
 
 		/** Path to the CLI ('' when it isn't installed where PHP can run it). */
@@ -111,45 +101,20 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			return self::status()['bin'];
 		}
 
-		/**
-		 * The first install that answers. open_basedir often hides the home
-		 * folder from PHP's file checks while still letting it start programs,
-		 * so a path PHP can't see is asked for its version instead.
-		 */
+		/** Where the CLI is installed, or ''. */
 		private static function find_bin(): string {
-			$candidates = array( self::home() . '/.local/bin/claude', '/usr/local/bin/claude', '/usr/bin/claude' );
-			$candidates = apply_filters( 'mmi_seo_claude_code_bin', $candidates ); // name before 1.48.0
-			foreach ( (array) apply_filters( 'mmi_ai_claude_code_bin', $candidates ) as $path ) {
-				if ( ! is_string( $path ) || $path === '' ) {
-					continue;
-				}
-				if ( @is_executable( $path ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors -- open_basedir warns for paths outside it
-					return $path;
-				}
-				if ( ini_get( 'open_basedir' ) && strpos( self::run_quick( $path, array( '--version' ) ), 'Claude Code' ) !== false ) {
-					return $path;
-				}
-			}
-			return '';
+			$places = apply_filters( 'mmi_seo_claude_code_bin', MMI_AI_Process::places( 'claude', MMI_AI_Local::home() ) ); // name before 1.48.0
+			return MMI_AI_Local::find( 'claude', 'Claude Code', (array) apply_filters( 'mmi_ai_claude_code_bin', $places ) );
 		}
 
-		/** Whether this server lets PHP start a program at all. */
+		/** Whether a call can be started at all: here, or by the AI helper where the host blocks it. */
 		public static function can_exec(): bool {
-			return ! self::blocked();
+			return MMI_AI_Local::can_start();
 		}
 
-		/** The functions in NEEDS this site's PHP blocks (function_exists() is false for a disabled one). */
-		public static function blocked(): array {
-			return array_values( array_filter( self::NEEDS, static fn( $fn ) => ! function_exists( $fn ) ) );
-		}
-
-		/** What to change at the host when PHP can't start Claude Code, for people. */
-		public static function blocked_note(): string {
-			return sprintf(
-				/* translators: %s: PHP function names */
-				__( 'This site\'s PHP settings block %s, so the site can\'t start Claude Code. To use it, remove all of these from disable_functions in this site\'s PHP settings at your host, then reload this page. PHP code on this site can then start programs on the server. Or use an API key.', 'mmi-shared' ),
-				implode( ', ', self::blocked() )
-			);
+		/** Kept for MMI SEO 2.4.2 and Reverb 3.7.6, which ask this class: what to do when no program can be started. */
+		public static function blocked_note(): string { // audit-ok(dead-function): called by released plugin versions running beside a newer copy of this library
+			return MMI_AI_Local::blocked_note();
 		}
 
 		/**
@@ -174,8 +139,8 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 				$status['bin'] = self::find_bin();
 			}
 			if ( $status['bin'] !== '' ) {
-				$status['version'] = trim( (string) preg_replace( '/\s*\(.*$/', '', self::run_quick( $status['bin'], array( '--version' ) ) ) );
-				$auth              = json_decode( self::run_quick( $status['bin'], array( 'auth', 'status', '--json' ) ), true );
+				$status['version'] = trim( (string) preg_replace( '/\s*\(.*$/', '', self::quick( 'version', $status['bin'] ) ) );
+				$auth              = json_decode( self::quick( 'auth', $status['bin'] ), true );
 				if ( is_array( $auth ) ) {
 					$status['logged_in'] = ! empty( $auth['loggedIn'] );
 					$status['method']    = (string) ( $auth['authMethod'] ?? '' );
@@ -242,7 +207,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		/** Why no call can run, for people. */
 		public static function not_ready(): string {
 			if ( ! self::can_exec() ) {
-				return self::blocked_note();
+				return MMI_AI_Local::blocked_note();
 			}
 			if ( self::billed() ) {
 				return self::billed_allowed()
@@ -265,26 +230,15 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			return $at && ! self::billed() && time() - $at < self::PAUSE_S ? $at : 0;
 		}
 
+		/** The models to pick from: alias => name. */
+		public static function models(): array {
+			return self::MODELS;
+		}
+
 		/** The chosen Claude model, or DEFAULT_MODEL when the saved one isn't in MODELS. */
 		public static function model(): string {
 			$model = (string) MMI_AI::get( self::OPT_MODEL, '' );
 			return isset( self::MODELS[ $model ] ) ? $model : self::DEFAULT_MODEL;
-		}
-
-		/**
-		 * One answer matching $schema.
-		 *
-		 * @param array      $schema JSON schema of the answer (an object).
-		 * @param array|null $image  { mime, data (base64) }
-		 * @return array|WP_Error { answer: array, input: int, output: int }
-		 */
-		public static function complete( string $system, string $user, array $schema, ?array $image = null ) {
-			$content = array();
-			if ( $image ) {
-				$content[] = array( 'type' => 'image', 'source' => array( 'type' => 'base64', 'media_type' => $image['mime'], 'data' => $image['data'] ) );
-			}
-			$content[] = array( 'type' => 'text', 'text' => $user );
-			return self::complete_content( $system, $content, $schema );
 		}
 
 		/**
@@ -298,8 +252,7 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 		 */
 		public static function complete_content( string $system, array $content, array $schema, string $model = '', int $timeout = 0, bool $thinking = false, string $purpose = '' ) {
 			$model   = $model !== '' ? $model : self::model();
-			$timeout = $timeout > 0 ? $timeout : self::TIMEOUT;
-			$timeout = self::$cap > 0 ? min( $timeout, self::$cap ) : $timeout;
+			$timeout = self::allowed_timeout( $timeout );
 			if ( self::paused_at() ) {
 				return new WP_Error(
 					'mmi_ai_paused',
@@ -351,25 +304,19 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 
 		/** One headless CLI run. @return array the CLI's result object, or ['error' => …] */
 		private static function run( string $system, array $schema, array $content, string $model, int $timeout, bool $thinking ): array {
-			$cwd = trailingslashit( get_temp_dir() ) . 'mmi-ai-claude-' . wp_generate_password( 8, false, false );
-			if ( ! wp_mkdir_p( $cwd ) ) {
-				return array( 'error' => __( 'No temporary folder could be made for the Claude call.', 'mmi-shared' ) );
-			}
-			$cmd = array(
-				self::bin(), '-p',
-				'--system-prompt', $system,
-				'--model', $model,
-				'--tools', '',
-				'--strict-mcp-config',
-				'--no-session-persistence',
-				'--json-schema', (string) wp_json_encode( $schema ),
-				'--input-format', 'stream-json',
-				'--output-format', 'stream-json',
-				'--verbose',
+			$r = MMI_AI_Local::ask(
+				'claude',
+				self::bin(),
+				array(
+					'do'       => 'run',
+					'system'   => $system,
+					'schema'   => (string) wp_json_encode( $schema ),
+					'model'    => $model,
+					'stdin'    => wp_json_encode( array( 'type' => 'user', 'message' => array( 'role' => 'user', 'content' => $content ) ) ) . "\n",
+					'timeout'  => $timeout,
+					'thinking' => $thinking,
+				)
 			);
-			$stdin = wp_json_encode( array( 'type' => 'user', 'message' => array( 'role' => 'user', 'content' => $content ) ) ) . "\n";
-			$r     = self::proc( $cmd, $stdin, $cwd, $timeout, $thinking );
-			@rmdir( $cwd ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- best-effort removal of the empty per-call temp folder; a leftover is harmless
 
 			$out = null;
 			foreach ( explode( "\n", $r['stdout'] ) as $line ) {
@@ -401,59 +348,11 @@ if ( ! class_exists( 'MMI_AI_Claude_Code' ) ) :
 			return $out;
 		}
 
-		/** stdout of a short CLI command (version, auth status). */
-		private static function run_quick( string $bin, array $args ): string {
-			return self::proc( array_merge( array( $bin ), $args ), '', get_temp_dir(), 20 )['stdout'];
+		/** stdout of a short request ('version' or 'auth'). */
+		private static function quick( string $do, string $bin ): string {
+			return MMI_AI_Local::ask( 'claude', $bin, array( 'do' => $do ) )['stdout'];
 		}
 
-		/**
-		 * Runs a command with a clean env: no ANTHROPIC_API_KEY or any other
-		 * provider variable can reach the CLI, so it can only use its own sign-in.
-		 * Stopped after $timeout seconds; both pipes are read as they fill.
-		 *
-		 * @return array{stdout:string, stderr:string, rc:int}
-		 */
-		private static function proc( array $cmd, string $stdin, string $cwd, int $timeout, bool $thinking = false ): array {
-			$env = array( 'HOME' => self::home(), 'PATH' => '/usr/local/bin:/usr/bin:/bin', 'LANG' => 'C.UTF-8' );
-			if ( ! $thinking ) {
-				$env['MAX_THINKING_TOKENS'] = '0';
-			}
-			$proc = proc_open( $cmd, array( 0 => array( 'pipe', 'r' ), 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes, $cwd, $env );
-			if ( ! is_resource( $proc ) ) {
-				return array( 'stdout' => '', 'stderr' => 'proc_open failed', 'rc' => -1 );
-			}
-			fwrite( $pipes[0], $stdin ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- a proc_open() pipe, not a file; WP_Filesystem can't write to it
-			fclose( $pipes[0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- closes the proc_open() stdin pipe so the CLI sees end of input
-			stream_set_blocking( $pipes[1], false );
-			stream_set_blocking( $pipes[2], false );
-			$out      = array( 1 => '', 2 => '' );
-			$deadline = microtime( true ) + $timeout;
-			$killed   = false;
-			while ( ! feof( $pipes[1] ) || ! feof( $pipes[2] ) ) {
-				if ( microtime( true ) > $deadline ) {
-					proc_terminate( $proc, 9 );
-					$killed = true;
-					break;
-				}
-				$read   = array_filter( array( 1 => $pipes[1], 2 => $pipes[2] ), static fn( $p ) => ! feof( $p ) );
-				$write  = null;
-				$except = null;
-				if ( ! $read || stream_select( $read, $write, $except, 1 ) === false ) {
-					break;
-				}
-				foreach ( $read as $pipe ) {
-					$out[ $pipe === $pipes[1] ? 1 : 2 ] .= (string) fread( $pipe, 65536 ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- reads a proc_open() pipe, not a file
-				}
-			}
-			fclose( $pipes[1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- proc_open() stdout pipe, not a file
-			fclose( $pipes[2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- proc_open() stderr pipe, not a file
-			$rc = proc_close( $proc );
-			if ( $killed ) {
-				/* translators: %d: seconds */
-				$out[2] = sprintf( __( 'no answer within %d seconds', 'mmi-shared' ), $timeout );
-			}
-			return array( 'stdout' => $out[1], 'stderr' => $out[2], 'rc' => $rc );
-		}
 	}
 
 endif;

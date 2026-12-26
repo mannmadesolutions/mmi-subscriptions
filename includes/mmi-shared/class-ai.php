@@ -2,8 +2,9 @@
 /**
  * MMI_AI — one AI provider setup for every MMI plugin: OpenAI, Anthropic
  * (Claude), Google Gemini, Mistral or DeepSeek, each connected with an API key.
- * Claude can also connect with the person's own Pro or Max plan, through Claude
- * Code they signed in on the site's own server (MMI_AI_Claude_Code).
+ * Claude and OpenAI can also connect with the person's own plan, through the
+ * provider's program they signed in on the site's own server: Claude Code with a
+ * Pro or Max plan (MMI_AI_Claude_Code), Codex with a ChatGPT plan (MMI_AI_Codex).
  *
  * mmi-seo, mmi-data-pipeline and any other plugin share one provider, one key
  * per provider and one daily cap: a store sets AI up once, whichever plugin it
@@ -151,12 +152,12 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 
 		/**
 		 * The plan's own usage windows, as the site last read them (filter 'mmi_ai_plan_usage': a site that can read
-		 * its Claude sign-in answers), or null when nothing answers.
+		 * its Claude sign-in answers), or null when nothing answers or another provider writes.
 		 *
 		 * @return array{five_hour:float, seven_day:float, extra_on:bool, at:int}|null
 		 */
 		public static function plan_usage(): ?array {
-			$u = apply_filters( 'mmi_ai_plan_usage', null );
+			$u = self::provider() === 'openai' ? null : apply_filters( 'mmi_ai_plan_usage', null );
 			if ( ! is_array( $u ) || ! isset( $u['five_hour'], $u['seven_day'] ) ) {
 				return null;
 			}
@@ -177,7 +178,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 
 		/** Every setting key, for moving them and for tests. */
 		public static function setting_keys(): array {
-			$keys = array( self::OPT_PROVIDER, self::OPT_LANGUAGE, self::OPT_CAP, self::OPT_USAGE, 'claude_code_model', 'claude_code_paused', 'claude_code_billed' );
+			$keys = array( self::OPT_PROVIDER, self::OPT_LANGUAGE, self::OPT_CAP, self::OPT_USAGE, 'claude_code_model', 'claude_code_paused', 'claude_code_billed', 'codex_model' );
 			foreach ( array_keys( self::PROVIDERS ) as $slug ) {
 				array_push( $keys, $slug . '_access', $slug . '_api_key', $slug . '_model', $slug . '_models' );
 			}
@@ -230,16 +231,27 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return self::PROVIDERS[ $slug ]['name'] ?? $slug;
 		}
 
+		/** The class that writes on each provider's plan. Both answer the same calls. */
+		const PLANS = array( 'anthropic' => 'MMI_AI_Claude_Code', 'openai' => 'MMI_AI_Codex' );
+
+		/** The chosen provider's plan class, when it connects by plan ('' with an API key or no provider). */
+		private static function plan(): string {
+			return self::on_subscription() ? self::PLANS[ self::provider() ] : '';
+		}
+
 		/**
-		 * Whether a provider's plan can be used here instead of an API key. Claude's is the only one: the person signs the
-		 * unmodified Claude Code CLI in on their own server with their own plan, which Anthropic allows
-		 * (code.claude.com/docs/en/legal-and-compliance, "Can customers offer Claude Code in their products?"). The others
-		 * don't allow it, or their command-line tools aren't proven unable to read the server's files (mmi-seo's
+		 * Whether a provider's plan can be used here instead of an API key: the person signs the provider's own unmodified
+		 * program in on their own server with their own plan. Claude: code.claude.com/docs/en/legal-and-compliance, "Can
+		 * customers offer Claude Code in their products?". ChatGPT: Codex's documented non-interactive mode. Gemini isn't
+		 * proven unable to read the server's files, Mistral's terms don't allow it, and DeepSeek has no plan (mmi-seo's
 		 * docs/architecture.md). A plan that isn't available is never shown.
 		 *
 		 * @return array{available:bool, label:string, note:string}
 		 */
 		public static function plan_info( string $slug ): array {
+			if ( $slug === 'openai' ) {
+				return array( 'available' => true, 'label' => __( 'ChatGPT plan', 'mmi-shared' ), 'note' => __( 'Uses OpenAI\'s Codex signed in to ChatGPT on this server. Requests count against the plan\'s Codex limits; nothing is billed per request.', 'mmi-shared' ) );
+			}
 			if ( $slug !== 'anthropic' ) {
 				// Worded for MMI SEO 2.4.0 and older, whose AI tab still shows it greyed out until that plugin updates.
 				return array( 'available' => false, 'label' => __( 'Plan', 'mmi-shared' ), 'note' => __( 'Not available. Use an API key.', 'mmi-shared' ) );
@@ -264,13 +276,17 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 
 		/** Writing costs money per request: an API key, or a Claude Code sign-in that isn't a plan. */
 		public static function billed(): bool {
-			return ! self::on_subscription() || MMI_AI_Claude_Code::billed();
+			$plan = self::plan();
+			return $plan === '' || $plan::billed();
 		}
 
-		/** Who writes, for people: "Claude Pro or Max plan", the billed sign-in, or the provider's name. */
+		/** Who writes, for people: "Claude Pro or Max plan", "ChatGPT plan", the billed sign-in, or the provider's name. */
 		public static function label(): string {
 			if ( ! self::on_subscription() ) {
 				return self::name( self::provider() );
+			}
+			if ( self::provider() === 'openai' ) {
+				return __( 'ChatGPT plan', 'mmi-shared' );
 			}
 			return self::billed() ? __( 'Claude Code sign-in, billed per request', 'mmi-shared' ) : __( 'Claude Pro or Max plan', 'mmi-shared' );
 		}
@@ -285,12 +301,19 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return isset( self::PROVIDERS[ $slug ] ) ? trim( (string) self::get( $slug . '_api_key', '' ) ) : '';
 		}
 
-		/** The model a provider writes with: Claude Code's on a plan, else the saved one ('' when none). */
+		/** The model a provider writes with: the plan's own, else the saved one ('' when none). */
 		public static function model( string $slug ): string {
 			if ( self::access( $slug ) === self::ACCESS_PLAN ) {
-				return MMI_AI_Claude_Code::model();
+				return self::PLANS[ $slug ]::model();
 			}
 			return trim( (string) self::get( $slug . '_model', '' ) );
+		}
+
+		/** The chosen provider's model by the name people know it by: "Haiku", "GPT-6-Luna", or its id. */
+		public static function model_name(): string {
+			$model = self::model( self::provider() );
+			$plan  = self::plan();
+			return (string) ( $plan !== '' ? ( $plan::models()[ $model ] ?? $model ) : $model );
 		}
 
 		/** Models the provider listed for this key at the last check. */
@@ -303,12 +326,12 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 		public static function ready(): bool {
 			$slug = self::provider();
 			if ( $slug !== '' && self::access( $slug ) === self::ACCESS_PLAN ) {
-				return MMI_AI_Claude_Code::ready();
+				return self::PLANS[ $slug ]::ready();
 			}
 			return $slug !== '' && self::key( $slug ) !== '' && self::model( $slug ) !== '';
 		}
 
-		/** Whether the chosen provider (or the Claude plan) can read images. */
+		/** Whether the chosen provider (or its plan) can read images. */
 		public static function sees_pictures(): bool {
 			return self::on_subscription() || ! empty( self::PROVIDERS[ self::provider() ]['vision'] );
 		}
@@ -529,7 +552,7 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			$slug = self::provider();
 			if ( ! self::ready() ) {
 				$off = self::on_subscription()
-					? MMI_AI_Claude_Code::not_ready()
+					? self::plan()::not_ready()
 					/* translators: %s: where AI is set up */
 					: sprintf( __( 'AI writing isn\'t set up: choose a provider, save its API key and pick a model on %s.', 'mmi-shared' ), self::where() );
 				return new WP_Error( 'mmi_ai_off', $off, array( 'stop' => true ) );
@@ -578,19 +601,24 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 			return $reply['text'];
 		}
 
-		/** complete() on the Claude plan: the answer comes back as JSON matching $schema. */
+		/** complete() on a plan: the answer comes back as JSON matching $schema. */
 		private static function complete_subscription( string $system, string $user, ?array $image, string $purpose, ?array $schema ) {
 			$schema = $schema ?? self::schema( array( 'text' ) );
 			$start  = microtime( true );
+			$plan   = self::plan();
 			set_time_limit( MMI_AI_Claude_Code::TIMEOUT + 30 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions -- the CLI may take most of a minute
-			$reply = MMI_AI_Claude_Code::complete( $system, $user, $schema, $image );
+			$content = array( array( 'type' => 'text', 'text' => $user ) );
+			if ( $image ) {
+				array_unshift( $content, array( 'type' => 'image', 'source' => array( 'type' => 'base64', 'media_type' => $image['mime'], 'data' => $image['data'] ) ) );
+			}
+			$reply = $plan::complete_content( $system, $content, $schema );
 			if ( is_wp_error( $reply ) ) {
 				self::log( 'warn', sprintf( '[AI] %s plan %s: %s', self::provider(), $purpose, $reply->get_error_message() ) );
 				return $reply;
 			}
 			self::record_usage( true, $reply['input'], $reply['output'] );
-			self::remember( (string) ( $reply['model'] ?? '' ) !== '' ? (string) $reply['model'] : MMI_AI_Claude_Code::model(), $reply['input'], $reply['output'], $reply['usd'] ?? null );
-			self::log( 'info', sprintf( '[AI] %s plan %s %s: %d in, %d out tokens, %d ms', self::provider(), MMI_AI_Claude_Code::model(), $purpose, $reply['input'], $reply['output'], (int) ( ( microtime( true ) - $start ) * 1000 ) ) );
+			self::remember( (string) ( $reply['model'] ?? '' ) !== '' ? (string) $reply['model'] : $plan::model(), $reply['input'], $reply['output'], $reply['usd'] ?? null );
+			self::log( 'info', sprintf( '[AI] %s plan %s %s: %d in, %d out tokens, %d ms', self::provider(), $plan::model(), $purpose, $reply['input'], $reply['output'], (int) ( ( microtime( true ) - $start ) * 1000 ) ) );
 			return isset( $reply['answer']['text'] ) && count( $reply['answer'] ) === 1 ? (string) $reply['answer']['text'] : (string) wp_json_encode( $reply['answer'] );
 		}
 
@@ -611,7 +639,8 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 				/* translators: %d: daily request cap */
 				return array( 'ok' => false, 'reason' => sprintf( __( 'Today\'s limit of %d AI requests is reached.', 'mmi-shared' ), self::daily_cap() ) );
 			}
-			if ( self::on_subscription() && MMI_AI_Claude_Code::paused_at() ) {
+			$plan = self::plan();
+			if ( $plan !== '' && $plan::paused_at() ) {
 				return array( 'ok' => false, 'reason' => __( 'Writing on the plan is paused for a day: a call was billed as extra usage.', 'mmi-shared' ) );
 			}
 			$r = apply_filters( 'mmi_ai_preflight', array( 'ok' => true, 'reason' => '' ) );
@@ -657,13 +686,14 @@ if ( ! class_exists( 'MMI_AI' ) ) :
 				if ( $timeout > 0 ) {
 					set_time_limit( $timeout + 30 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions -- the caller asked for the time
 				}
-				$r = MMI_AI_Claude_Code::complete_content( $system, $content, $schema, (string) ( $args['model'] ?? '' ), $timeout, ! empty( $args['thinking'] ), $purpose );
+				$plan = self::plan();
+				$r    = $plan::complete_content( $system, $content, $schema, (string) ( $args['model'] ?? '' ), $timeout, ! empty( $args['thinking'] ), $purpose );
 				if ( is_wp_error( $r ) ) {
 					self::log( 'warn', sprintf( '[AI] %s plan %s: %s', $slug, $purpose, $r->get_error_message() ) );
 					return $r;
 				}
 				self::record_usage( true, $r['input'], $r['output'] );
-				self::remember( (string) ( $r['model'] ?? '' ) !== '' ? (string) $r['model'] : ( (string) ( $args['model'] ?? '' ) ?: MMI_AI_Claude_Code::model() ), $r['input'], $r['output'], $r['usd'] ?? null );
+				self::remember( (string) ( $r['model'] ?? '' ) !== '' ? (string) $r['model'] : ( (string) ( $args['model'] ?? '' ) ?: $plan::model() ), $r['input'], $r['output'], $r['usd'] ?? null );
 				self::log( 'info', sprintf( '[AI] %s plan %s %s: %d in, %d out tokens, %d ms', $slug, (string) ( $args['model'] ?? '' ), $purpose, $r['input'], $r['output'], (int) ( ( microtime( true ) - $start ) * 1000 ) ) );
 				return $r;
 			}
